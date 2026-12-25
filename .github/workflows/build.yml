@@ -60,3 +60,25 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
           provenance: false
+
+      - name: Check out nas-pi-cluster
+        if: github.ref == 'refs/heads/main'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: Keeposz/nas-pi-cluster
+          ssh-key: ${{ secrets.NAS_PI_CLUSTER_KEY }}
+          path: nas-pi-cluster
+
+      # ArgoCD only replaces the pod when the version in this file changes.
+      - name: Deploy
+        if: github.ref == 'refs/heads/main'
+        working-directory: nas-pi-cluster
+        run: |
+          file=deployments/websites/recepten/templates/deployment.yaml
+          image="ghcr.io/keeposz/recepten:sha-${GITHUB_SHA::7}"
+          sed -i "s|image: ghcr.io/keeposz/recepten:.*|image: $image|" "$file"
+          grep -q "image: $image" "$file"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git diff --quiet || git commit --all --message "chore: deploy recepten ${GITHUB_SHA::7}"
+          git push
