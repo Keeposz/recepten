@@ -1,16 +1,21 @@
-// Gedeelde opslag voor de dag-logger. Leeft in localStorage, gesleuteld op de datum:
-// binnen de dag blijft alles staan, een nieuwe dag begint automatisch leeg.
-// Zowel de logger-pagina als de "Loggen"-knop op recepten gebruiken dit,
-// zodat ze exact dezelfde dag delen.
+// De dag-logger: wat er op één dag gegeten is. De server bewaart dit per dag (zie lib/food-log.ts),
+// zodat elk toestel dezelfde dag toont.
+
+import { z } from 'zod'
 
 import {
+  BREAD,
   DEFAULT_DAY_TYPE,
+  SANDWICH,
+  SIDES,
+  kcalOf,
+  macrosFromGrams,
+  scaleMacros,
   type BreadVariant,
+  type Macros,
   type PastaVariant,
   type RiceVariant,
 } from '@/lib/nutrition'
-
-export const STORAGE_KEY = 'recepten:logger:v1'
 
 export const MEALS = [
   { id: 'ontbijt', label: 'Ontbijt' },
@@ -20,84 +25,62 @@ export const MEALS = [
 ] as const
 
 export type MealId = (typeof MEALS)[number]['id']
-export type LogItem = { recipeId: number; portions: number }
-export type Meals = Record<MealId, LogItem[]>
-export type Sides = {
-  riceRawG: number
-  riceVariant: RiceVariant
-  pastaRawG: number
-  pastaVariant: PastaVariant
-  breadCount: number
-  breadVariant: BreadVariant
-  sandwichCount: number
-}
-export type LoggerState = {
-  date: string
-  dayType: string
-  meals: Meals
-  sides: Sides
-}
 
-export function emptyMeals(): Meals {
-  return { ontbijt: [], lunch: [], diner: [], snacks: [] }
-}
-export function emptySides(): Sides {
+const amount = z.number().nonnegative().max(10_000)
+const items = z.array(z.object({ recipeId: z.number().int(), portions: amount })).max(100)
+const variant = <T extends string>(variants: Record<T, unknown>) => z.enum(Object.keys(variants) as [T, ...T[]])
+
+export const logSchema = z.object({
+  date: z.iso.date(),
+  dayType: z.string().max(50),
+  meals: z.object({ ontbijt: items, lunch: items, diner: items, snacks: items }),
+  sides: z.object({
+    riceRawG: amount,
+    riceVariant: variant<RiceVariant>(SIDES.rice.variants),
+    pastaRawG: amount,
+    pastaVariant: variant<PastaVariant>(SIDES.pasta.variants),
+    breadCount: amount,
+    breadVariant: variant<BreadVariant>(BREAD.variants),
+    sandwichCount: amount,
+  }),
+})
+export type Log = z.infer<typeof logSchema>
+/** Alleen wat er wijzigt, zodat twee toestellen elkaars invoer niet wissen. */
+export type LogChange = { dayType?: string; meals?: Partial<Log['meals']>; sides?: Partial<Log['sides']> }
+
+export function emptyLog(date: string): Log {
   return {
-    riceRawG: 0,
-    riceVariant: 'wit',
-    pastaRawG: 0,
-    pastaVariant: 'wit',
-    breadCount: 0,
-    breadVariant: 'bruin',
-    sandwichCount: 0,
+    date,
+    dayType: DEFAULT_DAY_TYPE,
+    meals: { ontbijt: [], lunch: [], diner: [], snacks: [] },
+    sides: {
+      riceRawG: 0,
+      riceVariant: 'wit',
+      pastaRawG: 0,
+      pastaVariant: 'wit',
+      breadCount: 0,
+      breadVariant: 'bruin',
+      sandwichCount: 0,
+    },
   }
 }
 
-export function todayStr(): string {
-  const d = new Date()
-  const p = (n: number) => String(n).padStart(2, '0')
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`
-}
+type RecipeMacros = { id: number } & { [K in keyof Macros]: number | null }
 
-function freshState(): LoggerState {
-  return { date: todayStr(), dayType: DEFAULT_DAY_TYPE, meals: emptyMeals(), sides: emptySides() }
-}
-
-/** Leest de dag van vandaag; bij een nieuwe dag (of corrupte/lege state) een verse dag. */
-export function loadState(): LoggerState {
-  if (typeof window === 'undefined') return freshState()
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY)
-    if (raw) {
-      const p = JSON.parse(raw) as Partial<LoggerState>
-      if (p.date === todayStr()) {
-        return {
-          date: p.date,
-          dayType: p.dayType ?? DEFAULT_DAY_TYPE,
-          meals: { ...emptyMeals(), ...(p.meals ?? {}) },
-          sides: { ...emptySides(), ...(p.sides ?? {}) },
-        }
-      }
-    }
-  } catch {
-    // corrupte state — negeren
+/** Alles van één dag samen. Een recept dat niet meer bestaat, telt niet mee. */
+export function totalsOf({ meals, sides }: Log, recipes: RecipeMacros[]): Macros & { kcal: number } {
+  const byId = new Map(recipes.map((r) => [r.id, r]))
+  const parts = [
+    macrosFromGrams(SIDES.rice.variants[sides.riceVariant].per100g, sides.riceRawG),
+    macrosFromGrams(SIDES.pasta.variants[sides.pastaVariant].per100g, sides.pastaRawG),
+    scaleMacros(BREAD.variants[sides.breadVariant].per1, sides.breadCount),
+    scaleMacros(SANDWICH.variants.sandwich.per1, sides.sandwichCount),
+  ]
+  for (const { recipeId, portions } of Object.values(meals).flat()) {
+    const r = byId.get(recipeId)
+    if (r) parts.push(scaleMacros({ proteinG: r.proteinG ?? 0, carbsG: r.carbsG ?? 0, fatG: r.fatG ?? 0 }, portions))
   }
-  if (typeof window !== 'undefined') localStorage.removeItem(STORAGE_KEY)
-  return freshState()
-}
-
-export function saveState(state: LoggerState): void {
-  if (typeof window === 'undefined') return
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...state, date: todayStr() }))
-  } catch {
-    // localStorage geblokkeerd/vol (bv. private mode) — stil negeren i.p.v. crashen
-  }
-}
-
-/** Voegt een recept toe aan een maaltijd van vandaag (gebruikt door de "Loggen"-knop). */
-export function addToMeal(mealId: MealId, recipeId: number, portions = 1): void {
-  const s = loadState()
-  s.meals[mealId] = [...s.meals[mealId], { recipeId, portions }]
-  saveState(s)
+  const sum = (key: keyof Macros) => parts.reduce((total, part) => total + part[key], 0)
+  const macros = { proteinG: sum('proteinG'), carbsG: sum('carbsG'), fatG: sum('fatG') }
+  return { ...macros, kcal: kcalOf(macros) }
 }

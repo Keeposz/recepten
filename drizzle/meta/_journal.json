@@ -15,6 +15,13 @@
       "when": 1783341269944,
       "tag": "0001_lying_black_queen",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1798216603582,
+      "tag": "0002_food_log",
+      "breakpoints": true
     }
   ]
 }

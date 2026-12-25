@@ -4,7 +4,8 @@ import { useEffect, useState } from 'react'
 import { Plus, X } from 'lucide-react'
 import { toast } from 'sonner'
 
-import { MEALS, addToMeal, type MealId } from '@/lib/logger-store'
+import { logRecipe } from '@/lib/logger-actions'
+import { MEALS, type MealId } from '@/lib/logger-store'
 
 export function AddToLoggerButton({ recipeId, title }: { recipeId: number; title: string }) {
   const [open, setOpen] = useState(false)
@@ -18,10 +19,14 @@ export function AddToLoggerButton({ recipeId, title }: { recipeId: number; title
     return () => document.removeEventListener('keydown', onKey)
   }, [open])
 
-  function pick(mealId: MealId, label: string) {
-    addToMeal(mealId, recipeId)
+  async function pick(mealId: MealId, label: string) {
     setOpen(false)
-    toast.success(`Gelogd als ${label.toLowerCase()}`, { description: title })
+    try {
+      await logRecipe(mealId, recipeId)
+      toast.success(`Gelogd als ${label.toLowerCase()}`, { description: title })
+    } catch {
+      toast.error('Niet gelogd, probeer opnieuw', { description: title })
+    }
   }
 
   return (

@@ -1,10 +1,13 @@
 'use client'
 
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Trash2 } from 'lucide-react'
+import { toast } from 'sonner'
 
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { loadToday, saveLog } from '@/lib/logger-actions'
+import { MEALS, emptyLog, totalsOf, type Log, type LogChange, type MealId } from '@/lib/logger-store'
 import {
   BREAD,
   DAY_TYPES,
@@ -14,24 +17,12 @@ import {
   dayTarget,
   formatGrams,
   kcalOf,
-  macrosFromGrams,
   scaleMacros,
   type BreadVariant,
   type Macros,
   type PastaVariant,
   type RiceVariant,
 } from '@/lib/nutrition'
-import {
-  MEALS,
-  emptyMeals,
-  emptySides,
-  loadState,
-  saveState,
-  todayStr,
-  type MealId,
-  type Meals,
-  type Sides,
-} from '@/lib/logger-store'
 import type { LoggerRecipe } from '@/lib/queries'
 
 function round(n: number): number {
@@ -39,74 +30,67 @@ function round(n: number): number {
 }
 
 export function Logger({ recipes }: { recipes: LoggerRecipe[] }) {
-  const [dayType, setDayType] = useState<string>(DAY_TYPES[0].id)
-  const [meals, setMeals] = useState<Meals>(emptyMeals)
-  const [sides, setSides] = useState<Sides>(emptySides)
+  const [log, setLog] = useState(() => emptyLog(''))
   const [loaded, setLoaded] = useState(false)
+  const changes = useRef(0)
+  const { dayType, meals, sides } = log
 
   const byId = useMemo(() => new Map(recipes.map((r) => [r.id, r])), [recipes])
+  const totals = useMemo(() => totalsOf(log, recipes), [log, recipes])
 
-  // Laad de dag van vandaag; luister ook naar wijzigingen uit een ander tabblad
-  // (bv. de "Loggen"-knop op een recept in een tweede tab).
+  // Haal de dag op, ook als je terugkomt: een ander toestel kan intussen iets gelogd hebben.
   useEffect(() => {
-    const sync = () => {
-      const s = loadState()
-      setDayType(s.dayType)
-      setMeals(s.meals)
-      setSides(s.sides)
-    }
-    sync()
-    setLoaded(true)
-    window.addEventListener('storage', sync)
-    return () => window.removeEventListener('storage', sync)
-  }, [])
-
-  useEffect(() => {
-    if (!loaded) return
-    saveState({ date: todayStr(), dayType, meals, sides })
-  }, [loaded, dayType, meals, sides])
-
-  const totals = useMemo(() => {
-    let proteinG = 0
-    let carbsG = 0
-    let fatG = 0
-    for (const meal of MEALS) {
-      for (const item of meals[meal.id]) {
-        const r = byId.get(item.recipeId)
-        if (!r) continue
-        proteinG += (r.proteinG ?? 0) * item.portions
-        carbsG += (r.carbsG ?? 0) * item.portions
-        fatG += (r.fatG ?? 0) * item.portions
+    const load = async () => {
+      if (document.hidden) return
+      const before = changes.current
+      try {
+        const latest = await loadToday()
+        // Wat je tijdens het laden intikte, is nieuwer.
+        if (before === changes.current) setLog(latest)
+        setLoaded(true)
+      } catch {
+        toast.error('De dag kon niet geladen worden, herlaad de pagina')
       }
     }
-    const extras = [
-      macrosFromGrams(SIDES.rice.variants[sides.riceVariant].per100g, sides.riceRawG),
-      macrosFromGrams(SIDES.pasta.variants[sides.pastaVariant].per100g, sides.pastaRawG),
-      scaleMacros(BREAD.variants[sides.breadVariant].per1, sides.breadCount),
-      scaleMacros(SANDWICH.variants.sandwich.per1, sides.sandwichCount),
-    ]
-    for (const e of extras) {
-      proteinG += e.proteinG
-      carbsG += e.carbsG
-      fatG += e.fatG
+    load()
+    document.addEventListener('visibilitychange', load)
+    window.addEventListener('focus', load)
+    return () => {
+      document.removeEventListener('visibilitychange', load)
+      window.removeEventListener('focus', load)
     }
-    return { proteinG, carbsG, fatG, kcal: kcalOf({ proteinG, carbsG, fatG }) }
-  }, [meals, sides, byId])
+  }, [])
+
+  async function change(part: LogChange) {
+    const number = ++changes.current
+    setLog({
+      ...log,
+      dayType: part.dayType ?? dayType,
+      meals: { ...meals, ...part.meals },
+      sides: { ...sides, ...part.sides },
+    })
+    try {
+      const latest = await saveLog(log.date, part)
+      if (number === changes.current) setLog(latest)
+    } catch {
+      setLoaded(false)
+      toast.error('Niet bewaard, herlaad de pagina')
+    }
+  }
+  const setSides = (part: LogChange['sides']) => change({ sides: part })
+  const setMeal = (mealId: MealId, items: Log['meals'][MealId]) => change({ meals: { [mealId]: items } })
 
   const target = dayTarget(dayType)
 
   function setPortions(mealId: MealId, index: number, portions: number) {
-    setMeals((prev) => ({
-      ...prev,
-      [mealId]: prev[mealId].map((it, i) => (i === index ? { ...it, portions } : it)),
-    }))
+    setMeal(mealId, meals[mealId].map((it, i) => (i === index ? { ...it, portions } : it)))
   }
   function removeItem(mealId: MealId, index: number) {
-    setMeals((prev) => ({ ...prev, [mealId]: prev[mealId].filter((_, i) => i !== index) }))
+    setMeal(mealId, meals[mealId].filter((_, i) => i !== index))
   }
   function clearDay() {
-    setMeals(emptyMeals())
-    setSides(emptySides())
+    const { meals, sides } = emptyLog('')
+    change({ meals, sides })
   }
 
   const itemCount =
@@ -124,8 +108,8 @@ export function Logger({ recipes }: { recipes: LoggerRecipe[] }) {
   ]
 
   return (
-    <div className="grid gap-8 lg:grid-cols-[1fr_360px]">
-      <div className="space-y-8">
+    <fieldset disabled={!loaded} className="grid min-w-0 gap-8 lg:grid-cols-[1fr_360px]">
+      <div className="min-w-0 space-y-8">
         <section>
           <div className="mb-3 flex items-center justify-between">
             <h2 className="font-mono text-xs uppercase tracking-wider text-muted-foreground">
@@ -148,7 +132,7 @@ export function Logger({ recipes }: { recipes: LoggerRecipe[] }) {
                 <button
                   key={dt.id}
                   type="button"
-                  onClick={() => setDayType(dt.id)}
+                  onClick={() => change({ dayType: dt.id })}
                   className={`border-2 border-foreground px-3 py-1.5 text-left transition-transform ${
                     active
                       ? 'bg-accent text-accent-foreground shadow-[3px_3px_0_0_var(--foreground)]'
@@ -251,8 +235,8 @@ export function Logger({ recipes }: { recipes: LoggerRecipe[] }) {
               unitSuffix="g"
               perLabel="droog · per 100 g"
               toFactor={(g) => g / 100}
-              onVariant={(id) => setSides((s) => ({ ...s, riceVariant: id as RiceVariant }))}
-              onAmount={(g) => setSides((s) => ({ ...s, riceRawG: g }))}
+              onVariant={(id) => setSides({ riceVariant: id as RiceVariant })}
+              onAmount={(g) => setSides({ riceRawG: g })}
             />
             <AmountInput
               label={SIDES.pasta.label}
@@ -267,8 +251,8 @@ export function Logger({ recipes }: { recipes: LoggerRecipe[] }) {
               unitSuffix="g"
               perLabel="droog · per 100 g"
               toFactor={(g) => g / 100}
-              onVariant={(id) => setSides((s) => ({ ...s, pastaVariant: id as PastaVariant }))}
-              onAmount={(g) => setSides((s) => ({ ...s, pastaRawG: g }))}
+              onVariant={(id) => setSides({ pastaVariant: id as PastaVariant })}
+              onAmount={(g) => setSides({ pastaRawG: g })}
             />
           </div>
         </section>
@@ -293,8 +277,8 @@ export function Logger({ recipes }: { recipes: LoggerRecipe[] }) {
               unitSuffix="×"
               perLabel="per sneetje"
               toFactor={(c) => c}
-              onVariant={(id) => setSides((s) => ({ ...s, breadVariant: id as BreadVariant }))}
-              onAmount={(c) => setSides((s) => ({ ...s, breadCount: c }))}
+              onVariant={(id) => setSides({ breadVariant: id as BreadVariant })}
+              onAmount={(c) => setSides({ breadCount: c })}
             />
             <AmountInput
               label={SANDWICH.label}
@@ -310,7 +294,7 @@ export function Logger({ recipes }: { recipes: LoggerRecipe[] }) {
               perLabel="per stuk"
               toFactor={(c) => c}
               onVariant={() => {}}
-              onAmount={(c) => setSides((s) => ({ ...s, sandwichCount: c }))}
+              onAmount={(c) => setSides({ sandwichCount: c })}
             />
           </div>
         </section>
@@ -335,7 +319,7 @@ export function Logger({ recipes }: { recipes: LoggerRecipe[] }) {
           </p>
         </div>
       </aside>
-    </div>
+    </fieldset>
   )
 }
 
