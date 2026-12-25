@@ -23,7 +23,7 @@ COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 
 ENV NEXT_TELEMETRY_DISABLED=1
-RUN pnpm build
+RUN pnpm test && pnpm build
 
 # --- Stage 3: minimal runtime image -----------------------------------------
 FROM node:22-bookworm-slim AS runner

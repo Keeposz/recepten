@@ -1,6 +1,8 @@
 import { sql } from 'drizzle-orm'
 import { integer, real, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core'
 
+import type { Log } from '@/lib/logger-store'
+
 export const categories = sqliteTable('category', {
   id: integer('id').primaryKey({ autoIncrement: true }),
   slug: text('slug').notNull().unique(),
@@ -56,6 +58,18 @@ export const steps = sqliteTable('step', {
     .references(() => recipes.id, { onDelete: 'cascade' }),
   position: integer('position').notNull(),
   body: text('body').notNull(),
+})
+
+/**
+ * Wat er per dag gegeten is. De macro's worden mee bewaard, zodat een vorige dag niet verandert
+ * als een recept later wijzigt of verdwijnt.
+ */
+export const logDays = sqliteTable('log_day', {
+  date: text('date').primaryKey(),
+  log: text('log', { mode: 'json' }).$type<Log>().notNull(),
+  proteinG: real('protein_g').notNull(),
+  carbsG: real('carbs_g').notNull(),
+  fatG: real('fat_g').notNull(),
 })
 
 export type Category = typeof categories.$inferSelect
