@@ -99,10 +99,17 @@ export async function getRecipeBySlug(slug: string) {
 
 /** Alle recepten met minstens één ingevulde macro, per portie. Een lege macro telt als 0. */
 export async function listRecipesWithMacros() {
-  const { slug, title, proteinG, carbsG, fatG } = schema.recipes
+  const { slug, title, imagePath, proteinG, carbsG, fatG } = schema.recipes
   const orZero = (column: typeof proteinG | typeof carbsG | typeof fatG) => sql<number>`coalesce(${column}, 0)`
   return db
-    .select({ key: slug, name: title, proteinG: orZero(proteinG), carbsG: orZero(carbsG), fatG: orZero(fatG) })
+    .select({
+      key: slug,
+      name: title,
+      imagePath,
+      proteinG: orZero(proteinG),
+      carbsG: orZero(carbsG),
+      fatG: orZero(fatG),
+    })
     .from(schema.recipes)
     .where(or(isNotNull(proteinG), isNotNull(carbsG), isNotNull(fatG)))
     .orderBy(asc(title))

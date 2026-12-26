@@ -1,9 +1,8 @@
-import Image from 'next/image'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { Plus } from 'lucide-react'
 
-import { imageUrl } from '@/lib/image-url'
+import { RecipeCard } from '@/components/recipe-card'
 import { getCategoryBySlug, listRecipesByCategory } from '@/lib/queries'
 
 export const dynamic = 'force-dynamic'
@@ -68,44 +67,10 @@ export default async function CategoryPage({
           </Link>
         </div>
       ) : (
-        <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {recipes.map((recipe) => {
-            const url = imageUrl(recipe.imagePath)
-            return (
-              <li key={recipe.id}>
-                <Link
-                  href={`/recept/${recipe.slug}`}
-                  className="group block overflow-hidden border-2 border-foreground bg-card shadow-[4px_4px_0_0_var(--foreground)] transition-transform hover:-translate-x-[2px] hover:-translate-y-[2px] hover:shadow-[6px_6px_0_0_var(--foreground)]"
-                >
-                  <div className="relative aspect-[4/3] w-full border-b-2 border-foreground bg-muted">
-                    {url ? (
-                      <Image
-                        src={url}
-                        alt={recipe.title}
-                        fill
-                        sizes="(min-width: 1024px) 360px, (min-width: 640px) 50vw, 100vw"
-                        className="object-cover"
-                      />
-                    ) : (
-                      <div className="flex h-full w-full items-center justify-center font-display text-5xl uppercase text-foreground/30">
-                        {recipe.title.charAt(0)}
-                      </div>
-                    )}
-                  </div>
-                  <div className="p-4">
-                    <p className="font-display text-xl uppercase leading-tight tracking-tight line-clamp-2">
-                      {recipe.title}
-                    </p>
-                    {recipe.description && (
-                      <p className="mt-2 text-sm text-muted-foreground line-clamp-2">
-                        {recipe.description}
-                      </p>
-                    )}
-                  </div>
-                </Link>
-              </li>
-            )
-          })}
+        <ul className="grid auto-rows-fr gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {recipes.map((recipe) => (
+            <RecipeCard key={recipe.id} recipe={recipe} description={recipe.description} />
+          ))}
         </ul>
       )}
     </main>

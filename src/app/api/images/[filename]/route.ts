@@ -3,7 +3,8 @@ import { basename, extname, join } from 'node:path'
 
 import { NextResponse } from 'next/server'
 
-import { uploadDir } from '@/lib/images'
+import { THUMBNAIL_WIDTHS } from '@/lib/image-url'
+import { ensureThumbnail, uploadDir } from '@/lib/images'
 
 const MIME: Record<string, string> = {
   '.webp': 'image/webp',
@@ -14,7 +15,7 @@ const MIME: Record<string, string> = {
 }
 
 export async function GET(
-  _request: Request,
+  request: Request,
   ctx: { params: Promise<{ filename: string }> },
 ) {
   const { filename } = await ctx.params
@@ -27,12 +28,19 @@ export async function GET(
   const contentType = MIME[ext]
   if (!contentType) return new NextResponse('Not found', { status: 404 })
 
+  const width = new URL(request.url).searchParams.get('w')
+  if (width !== null && !THUMBNAIL_WIDTHS.includes(Number(width))) {
+    return new NextResponse('Not found', { status: 404 })
+  }
+
   try {
-    const data = await readFile(join(uploadDir(), safeName))
+    const original = join(uploadDir(), safeName)
+    const path = width === null ? original : await ensureThumbnail(safeName, Number(width)).catch(() => original)
+    const data = await readFile(path)
     return new NextResponse(new Uint8Array(data), {
       status: 200,
       headers: {
-        'Content-Type': contentType,
+        'Content-Type': path === original ? contentType : 'image/webp',
         'Cache-Control': 'public, max-age=604800, immutable',
       },
     })
