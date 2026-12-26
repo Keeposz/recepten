@@ -9,7 +9,12 @@ export default async function LoggerPage() {
 
   return (
     <main className="mx-auto max-w-5xl px-6 py-10">
-      <h1 className="mb-6 font-display text-5xl uppercase leading-[0.95] tracking-tight sm:text-6xl">Loggen</h1>
+      <div className="mb-6 flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
+        <h1 className="font-display text-5xl uppercase leading-[0.95] tracking-tight sm:text-6xl">Loggen</h1>
+        <p className="text-muted-foreground first-letter:uppercase">
+          {new Date().toLocaleDateString('nl-BE', { weekday: 'long', day: 'numeric', month: 'long' })}
+        </p>
+      </div>
       <Logger foods={foods} entries={entries} />
     </main>
   )

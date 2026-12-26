@@ -7,6 +7,7 @@ export type Food = Macros & {
   unit: string
   /** Wat één tik logt. */
   amount: number
+  imagePath?: string | null
 }
 
 /** De macro's zijn die van `amount`, dus van 100 g of van 1 stuk. */

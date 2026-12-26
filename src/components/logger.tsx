@@ -2,16 +2,18 @@
 
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { Plus, Trash2 } from 'lucide-react'
+import { Plus, Search, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
 
+import { FoodPhoto } from '@/components/food-photo'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { useLogFood } from '@/components/use-log-food'
 import type { FoodEntry } from '@/db/schema'
 import type { Food } from '@/lib/foods'
 import { changeAmount, logFood, logOther, unlogFood } from '@/lib/logger-actions'
-import { kcalOf, type Macros } from '@/lib/nutrition'
+import { kcalOf } from '@/lib/nutrition'
+import { cn } from '@/lib/utils'
 
 const SHOWN_WITHOUT_SEARCH = 5
 
@@ -43,113 +45,167 @@ export function Logger({ foods, entries }: { foods: Food[]; entries: FoodEntry[]
     ? sorted.filter((food) => words.every((word) => plain(food.name).includes(word)))
     : sorted.slice(0, SHOWN_WITHOUT_SEARCH)
 
-  return (
-    <div className="grid gap-10 lg:grid-cols-2">
-      <section className="min-w-0">
-        <Input
-          type="search"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          placeholder="Wat heb je gegeten?"
-          aria-label="Zoek eten"
-          maxLength={100}
-          className="h-14 rounded-none border-2 border-foreground px-4 text-lg md:text-lg"
-        />
-        <ul className="mt-3 border-2 border-foreground">
-          {found.map((food) => (
-            <li key={food.key} className="border-b border-foreground/20 last:border-b-0">
-              <button
-                type="button"
-                disabled={pending}
-                onClick={() => log(food.name, () => logFood(food.key))}
-                className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-accent/10"
-              >
-                <FoodLabel {...food} />
-                <Plus className="h-5 w-5 shrink-0 text-accent" strokeWidth={3} aria-label="Log" />
-              </button>
-            </li>
-          ))}
-          {words.length > 0 && (
-            <li className="px-4 py-3">
-              <form
-                className="flex items-center gap-2"
-                onSubmit={(e) => {
-                  e.preventDefault()
-                  const kcal = Number(new FormData(e.currentTarget).get('kcal'))
-                  log(search.trim(), async () => {
-                    const id = await logOther(search, kcal)
-                    setSearch('')
-                    return id
-                  })
-                }}
-              >
-                <span className="min-w-0 flex-1">
-                  <span className="block font-medium break-words">{search}</span>
-                  <span className="font-mono text-xs text-muted-foreground">Staat er niet bij? Vul de kcal in.</span>
-                </span>
-                <Input
-                  name="kcal"
-                  type="number"
-                  required
-                  min={1}
-                  max={10_000}
-                  inputMode="numeric"
-                  placeholder="kcal"
-                  aria-label={`Kcal van ${search}`}
-                  className="w-20 border-2 border-foreground text-center tabular-nums"
-                />
-                <Button type="submit" disabled={pending}>
-                  Log
-                </Button>
-              </form>
-            </li>
-          )}
-        </ul>
-      </section>
+  const photos = new Map(foods.map((food) => [food.key, food.imagePath]))
 
-      <Today entries={entries} />
+  return (
+    <div className="space-y-10">
+      <DayTotal entries={entries} />
+
+      <div className="grid gap-10 lg:grid-cols-2">
+        <section className="min-w-0">
+          <h2 className="mb-3 font-display text-2xl uppercase tracking-tight">Toevoegen</h2>
+          <div className="relative">
+            <Search className="pointer-events-none absolute top-1/2 left-4 h-5 w-5 -translate-y-1/2" aria-hidden="true" />
+            <Input
+              type="search"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Wat heb je gegeten?"
+              aria-label="Zoek eten"
+              maxLength={100}
+              className="h-14 rounded-none border-2 border-foreground bg-card pr-4 pl-12 text-lg md:text-lg"
+            />
+          </div>
+          {found.length > 0 && (
+            <ul className={LIST}>
+              {found.map((food) => (
+                <li key={food.key} className={ROW}>
+                  <button
+                    type="button"
+                    disabled={pending}
+                    onClick={() => log(food.name, () => logFood(food.key))}
+                    className="group flex h-full w-full items-center gap-3 px-3 py-2 text-left hover:bg-muted"
+                  >
+                    <Thumbnail name={food.name} imagePath={food.imagePath} />
+                    <FoodLabel name={food.name} detail={`${food.amount} ${food.unit}`} />
+                    <Kcal value={kcalOf(food) * food.amount} />
+                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-foreground text-background group-hover:bg-accent">
+                      <Plus className="h-4 w-4" strokeWidth={3} aria-label="Log" />
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+          {words.length > 0 && (
+            <form
+              className="mt-3 flex items-center gap-3 border-2 border-dashed border-foreground/40 px-3 py-3"
+              onSubmit={(e) => {
+                e.preventDefault()
+                const kcal = Number(new FormData(e.currentTarget).get('kcal'))
+                log(search.trim(), async () => {
+                  const id = await logOther(search, kcal)
+                  setSearch('')
+                  return id
+                })
+              }}
+            >
+              <FoodLabel name={search} detail="Staat er niet bij? Vul de kcal in." />
+              <Input
+                name="kcal"
+                type="number"
+                required
+                min={1}
+                max={10_000}
+                inputMode="numeric"
+                placeholder="kcal"
+                aria-label={`Kcal van ${search}`}
+                className="w-20 border-2 border-foreground bg-card text-center tabular-nums"
+              />
+              <Button type="submit" disabled={pending}>
+                Log
+              </Button>
+            </form>
+          )}
+        </section>
+
+        <section className="min-w-0">
+          <h2 className="mb-3 font-display text-2xl uppercase tracking-tight">Vandaag</h2>
+          {entries.length > 0 ? (
+            <ul className={LIST}>
+              {entries.map((entry) => (
+                <EntryRow key={entry.id} entry={entry} imagePath={photos.get(entry.food)} />
+              ))}
+            </ul>
+          ) : (
+            <p className="border-2 border-dashed border-foreground/40 p-6 text-center text-muted-foreground">
+              Nog niets gelogd.
+            </p>
+          )}
+        </section>
+      </div>
     </div>
   )
 }
 
-function FoodLabel({ name, amount, unit, ...macros }: Macros & { name: string; amount: number; unit: string }) {
+// Met auto-rows-fr zijn alle rijen even hoog, ook als een naam over twee regels loopt.
+const LIST = 'mt-3 grid auto-rows-fr grid-cols-1 border-2 border-foreground bg-card'
+const ROW = 'min-h-19 border-b border-foreground/20 last:border-b-0'
+
+function Thumbnail({
+  name,
+  imagePath,
+  className,
+}: {
+  name: string
+  imagePath?: string | null
+  className?: string
+}) {
   return (
-    <span className="min-w-0 flex-1">
-      <span className="block font-medium">{name}</span>
-      <span className="font-mono text-xs text-muted-foreground">
-        {amount} {unit} · {Math.round(kcalOf(macros) * amount)} kcal
-      </span>
+    <span className={cn('relative h-12 w-12 shrink-0 overflow-hidden rounded-md bg-muted', className)}>
+      <FoodPhoto name={name} imagePath={imagePath} sizes="48px" className="text-xl" />
     </span>
   )
 }
 
-function Today({ entries }: { entries: FoodEntry[] }) {
+function FoodLabel({ name, detail }: { name: string; detail: string }) {
+  return (
+    <span className="min-w-0 flex-1">
+      <span className="line-clamp-2 leading-tight font-medium break-words">{name}</span>
+      <span className="mt-0.5 block text-xs text-muted-foreground">{detail}</span>
+    </span>
+  )
+}
+
+function Kcal({ value }: { value: number }) {
+  return (
+    <span className="shrink-0 text-right leading-tight font-semibold tabular-nums">
+      {Math.round(value)}
+      <span className="block text-xs font-normal text-muted-foreground">kcal</span>
+    </span>
+  )
+}
+
+function DayTotal({ entries }: { entries: FoodEntry[] }) {
   const sum = (value: (entry: FoodEntry) => number) =>
     Math.round(entries.reduce((total, entry) => total + value(entry) * entry.amount, 0))
+  const macros = [
+    ['Eiwit', sum((e) => e.proteinG)],
+    ['Koolhydraten', sum((e) => e.carbsG)],
+    ['Vet', sum((e) => e.fatG)],
+  ] as const
 
   return (
-    <section className="min-w-0">
-      <div className="border-2 border-foreground bg-card p-5 shadow-[6px_6px_0_0_var(--foreground)]">
-        <h2 className="font-display text-2xl uppercase tracking-tight">Vandaag gegeten</h2>
-        <p className="mt-2 font-display text-5xl leading-none tabular-nums">
+    <section className="grid border-2 border-foreground bg-card shadow-[6px_6px_0_0_var(--foreground)] sm:grid-cols-2">
+      <div className="p-5">
+        <h2 className="text-sm text-muted-foreground">Vandaag gegeten</h2>
+        <p className="mt-1 font-display text-6xl leading-none tabular-nums">
           {sum(kcalOf)} <span className="text-2xl">kcal</span>
         </p>
-        <p className="mt-2 font-mono text-xs text-muted-foreground">
-          {sum((e) => e.proteinG)} g eiwit · {sum((e) => e.carbsG)} g koolh. · {sum((e) => e.fatG)} g vet
-        </p>
-        {entries.length > 0 && (
-          <ul className="mt-4 border-t-2 border-foreground">
-            {entries.map((entry) => (
-              <EntryRow key={entry.id} entry={entry} />
-            ))}
-          </ul>
-        )}
       </div>
+      <dl className="grid grid-cols-3 divide-x-2 divide-foreground border-t-2 border-foreground sm:border-t-0 sm:border-l-2">
+        {macros.map(([label, grams]) => (
+          <div key={label} className="flex flex-col-reverse justify-center p-3 text-center">
+            <dt className="text-xs text-muted-foreground">{label}</dt>
+            <dd className="font-display text-2xl leading-tight tabular-nums">{grams} g</dd>
+          </div>
+        ))}
+      </dl>
     </section>
   )
 }
 
-function EntryRow({ entry }: { entry: FoodEntry }) {
+function EntryRow({ entry, imagePath }: { entry: FoodEntry; imagePath?: string | null }) {
   const router = useRouter()
   // Wat je intikt, tot het bewaard is.
   const [draft, setDraft] = useState<string | null>(null)
@@ -169,8 +225,10 @@ function EntryRow({ entry }: { entry: FoodEntry }) {
   }
 
   return (
-    <li className="flex items-center gap-2 border-b border-foreground/20 py-2 last:border-b-0">
-      <FoodLabel {...entry} />
+    <li className={`flex items-center gap-3 px-3 py-2 ${ROW}`}>
+      <Thumbnail name={entry.name} imagePath={imagePath} className="hidden sm:block" />
+      <FoodLabel name={entry.name} detail={entry.unit} />
+      <Kcal value={kcalOf(entry) * entry.amount} />
       <Input
         type="number"
         min={0}
@@ -181,7 +239,7 @@ function EntryRow({ entry }: { entry: FoodEntry }) {
         onFocus={(e) => e.target.select()}
         onBlur={save}
         onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
-        className="w-16 border-2 border-foreground text-center tabular-nums"
+        className="w-14 [appearance:textfield] border-2 border-foreground px-1 text-center tabular-nums [&::-webkit-inner-spin-button]:appearance-none"
         aria-label={`Hoeveelheid ${entry.name} in ${entry.unit}`}
       />
       <Button
