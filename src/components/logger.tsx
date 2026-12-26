@@ -12,7 +12,7 @@ import { useLogFood } from '@/components/use-log-food'
 import type { FoodEntry } from '@/db/schema'
 import type { Food } from '@/lib/foods'
 import { changeAmount, logFood, logOther, unlogFood } from '@/lib/logger-actions'
-import { kcalOf } from '@/lib/nutrition'
+import { kcalOf, type Macros } from '@/lib/nutrition'
 import { cn } from '@/lib/utils'
 
 const SHOWN_WITHOUT_SEARCH = 5
@@ -77,7 +77,7 @@ export function Logger({ foods, entries }: { foods: Food[]; entries: FoodEntry[]
                     className="group flex h-full w-full items-center gap-3 px-3 py-2 text-left hover:bg-muted"
                   >
                     <Thumbnail name={food.name} imagePath={food.imagePath} />
-                    <FoodLabel name={food.name} detail={`${food.amount} ${food.unit}`} />
+                    <FoodLabel name={food.name} detail={`${food.amount} ${food.unit}`} food={food} />
                     <Kcal value={kcalOf(food) * food.amount} />
                     <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-foreground text-background group-hover:bg-accent">
                       <Plus className="h-4 w-4" strokeWidth={3} aria-label="Log" />
@@ -145,6 +145,12 @@ export function Logger({ foods, entries }: { foods: Food[]; entries: FoodEntry[]
 const LIST = 'mt-3 grid auto-rows-fr grid-cols-1 border-2 border-foreground bg-card'
 const ROW = 'min-h-19 border-b border-foreground/20 last:border-b-0'
 
+const MACROS = [
+  { key: 'proteinG', label: 'Eiwit', color: 'bg-[#3987e5]' },
+  { key: 'carbsG', label: 'Koolhydraten', color: 'bg-[#1baf7a]' },
+  { key: 'fatG', label: 'Vet', color: 'bg-[#eda100]' },
+] as const
+
 const NUMBER =
   '[appearance:textfield] border-2 border-foreground bg-card px-1 text-center tabular-nums [&::-webkit-inner-spin-button]:appearance-none'
 
@@ -181,11 +187,35 @@ function Thumbnail({
   )
 }
 
-function FoodLabel({ name, detail }: { name: string; detail: string }) {
+function FoodLabel({ name, detail, food }: { name: string; detail: string; food?: Macros & { amount: number } }) {
   return (
     <span className="min-w-0 flex-1">
       <span className="line-clamp-2 leading-tight font-medium break-words">{name}</span>
       <span className="mt-0.5 block text-xs text-muted-foreground">{detail}</span>
+      {/* Alles op 0 betekent dat enkel de kcal bekend is. */}
+      {food && MACROS.some(({ key }) => food[key] > 0) && (
+        <span className="mt-1 flex gap-2.5 text-xs font-medium tabular-nums">
+          {MACROS.map((macro) => (
+            <span key={macro.key} className="flex items-center gap-1" title={`${macro.label} in gram`}>
+              <MacroBadge macro={macro} />
+              <span className="sr-only">{macro.label} in gram</span>
+              {Math.round(food[macro.key] * food.amount)}
+            </span>
+          ))}
+        </span>
+      )}
+    </span>
+  )
+}
+
+/** Vaste letter en kleur per macro. Het dagtotaal is de legende voor de rijen. */
+function MacroBadge({ macro }: { macro: (typeof MACROS)[number] }) {
+  return (
+    <span
+      aria-hidden="true"
+      className={cn('flex size-4 shrink-0 items-center justify-center rounded-sm text-[10px] leading-none font-bold text-foreground', macro.color)}
+    >
+      {macro.label[0]}
     </span>
   )
 }
@@ -202,11 +232,6 @@ function Kcal({ value }: { value: number }) {
 function DayTotal({ entries }: { entries: FoodEntry[] }) {
   const sum = (value: (entry: FoodEntry) => number) =>
     Math.round(entries.reduce((total, entry) => total + value(entry) * entry.amount, 0))
-  const macros = [
-    ['Eiwit', sum((e) => e.proteinG)],
-    ['Koolhydraten', sum((e) => e.carbsG)],
-    ['Vet', sum((e) => e.fatG)],
-  ] as const
 
   return (
     <section className="grid border-2 border-foreground bg-card shadow-[6px_6px_0_0_var(--foreground)] sm:grid-cols-2">
@@ -217,10 +242,13 @@ function DayTotal({ entries }: { entries: FoodEntry[] }) {
         </p>
       </div>
       <dl className="grid grid-cols-3 divide-x-2 divide-foreground border-t-2 border-foreground sm:border-t-0 sm:border-l-2">
-        {macros.map(([label, grams]) => (
-          <div key={label} className="flex flex-col-reverse justify-center p-3 text-center">
-            <dt className="text-xs text-muted-foreground">{label}</dt>
-            <dd className="font-display text-2xl leading-tight tabular-nums">{grams} g</dd>
+        {MACROS.map((macro) => (
+          <div key={macro.key} className="flex flex-col-reverse justify-center gap-1 px-1 py-3 text-center">
+            <dt className="flex items-center justify-center gap-1 text-xs text-muted-foreground">
+              <MacroBadge macro={macro} />
+              {macro.label}
+            </dt>
+            <dd className="font-display text-2xl leading-tight tabular-nums">{sum((entry) => entry[macro.key])} g</dd>
           </div>
         ))}
       </dl>
@@ -250,7 +278,7 @@ function EntryRow({ entry, imagePath }: { entry: FoodEntry; imagePath?: string |
   return (
     <li className={`flex items-center gap-3 px-3 py-2 ${ROW}`}>
       <Thumbnail name={entry.name} imagePath={imagePath} className="hidden sm:block" />
-      <FoodLabel name={entry.name} detail={entry.unit} />
+      <FoodLabel name={entry.name} detail={entry.unit} food={entry} />
       <Kcal value={kcalOf(entry) * entry.amount} />
       <Input
         type="number"
