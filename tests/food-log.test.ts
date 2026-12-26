@@ -151,3 +151,16 @@ test('zelf ingevuld eten telt mee in de macro’s, ook als je het later opnieuw 
   await assert.rejects(addOther(TODAY, 'Fout', 100, { ...macros, fatG: -1 }))
   await assert.rejects(addOther(TODAY, 'Fout', 100, { ...macros, fatG: NaN }))
 })
+
+test('een recept met eigen kcal telt die, en staat na het loggen maar één keer in de lijst', async () => {
+  await db.insert(schema.recipes).values({ slug: 'duvel', title: 'Duvel', categoryId, carbsG: 12, kcal: 211 })
+  await addEntry(TODAY, 'duvel')
+  assert.deepEqual(await days(TODAY), [{ date: TODAY, proteinG: 0, carbsG: 12, fatG: 0, kcal: 211 }])
+  assert.deepEqual((await listFoods()).filter((food) => food.name === 'Duvel').map((food) => food.key), ['duvel'])
+})
+
+test('een recept met enkel kcal is ook te loggen', async () => {
+  await db.insert(schema.recipes).values({ slug: 'jenever', title: 'Jenever', categoryId, kcal: 70 })
+  await addEntry(TODAY, 'jenever')
+  assert.equal((await days(TODAY))[0].kcal, 70)
+})

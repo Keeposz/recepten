@@ -17,10 +17,11 @@ export const recipeFormSchema = z.object({
   servings: z.string(),
   prepMinutes: z.string(),
   cookMinutes: z.string(),
-  // Voedingswaarde per portie (los ingevuld; kcal wordt afgeleid, niet ingevoerd).
+  // Voedingswaarde per portie (los ingevuld; een lege kcal wordt berekend uit de macro's).
   proteinG: z.string(),
   carbsG: z.string(),
   fatG: z.string(),
+  kcal: z.string(),
   notes: z.string().max(4000),
   ingredients: z.array(ingredientFormSchema).min(1, 'Minstens één ingrediënt'),
   steps: z.array(stepFormSchema).min(1, 'Minstens één stap'),
@@ -66,6 +67,7 @@ export const recipeInputSchema = z.object({
   proteinG: z.preprocess(optionalNonNegativeNumber, z.number().nonnegative().nullable()),
   carbsG: z.preprocess(optionalNonNegativeNumber, z.number().nonnegative().nullable()),
   fatG: z.preprocess(optionalNonNegativeNumber, z.number().nonnegative().nullable()),
+  kcal: z.preprocess(optionalNonNegativeNumber, z.number().nonnegative().nullable()),
   notes: z.preprocess(nullableText, z.string().max(4000).nullable()),
   ingredients: z
     .array(

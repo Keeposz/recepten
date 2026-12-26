@@ -1,0 +1,1 @@
+ALTER TABLE `recipe` ADD `kcal` real;

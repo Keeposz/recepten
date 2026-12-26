@@ -1,12 +1,12 @@
 import 'server-only'
 
-import { and, asc, desc, eq, gte, isNotNull, max, sql, type SQLWrapper } from 'drizzle-orm'
+import { and, asc, desc, eq, gte, like, max, sql, type SQLWrapper } from 'drizzle-orm'
 import { z } from 'zod'
 
 import { db, schema } from '@/db/server'
 import { BASICS, type Food } from '@/lib/foods'
 import type { Macros } from '@/lib/nutrition'
-import { listRecipesWithMacros } from '@/lib/queries'
+import { listLoggableRecipes } from '@/lib/queries'
 
 const entries = schema.foodEntries
 const amountSchema = z.number().positive().max(10_000)
@@ -16,8 +16,11 @@ const NO_MACROS: Macros = { proteinG: 0, carbsG: 0, fatG: 0 }
 const gramsSchema = z.number().min(0).max(10_000)
 const macrosSchema = z.object({ proteinG: gramsSchema, carbsG: gramsSchema, fatG: gramsSchema })
 
+/** Zo begint de sleutel van zelf ingevuld eten. */
+const OTHER = 'vrij:'
+
 const otherFood = (name: string, kcal: number, { proteinG, carbsG, fatG }: Macros): Food => ({
-  key: `vrij:${name.toLowerCase()}`,
+  key: OTHER + name.toLowerCase(),
   name,
   unit: 'portie',
   amount: 1,
@@ -30,8 +33,8 @@ const otherFood = (name: string, kcal: number, { proteinG, carbsG, fatG }: Macro
 /** Alles wat je kan loggen, per sleutel. Van zelf ingevuld eten telt de laatste keer. */
 async function allFoods(): Promise<Map<string, Food>> {
   const [recipes, others] = await Promise.all([
-    listRecipesWithMacros(),
-    db.select().from(entries).where(isNotNull(entries.kcal)).orderBy(asc(entries.id)),
+    listLoggableRecipes(),
+    db.select().from(entries).where(like(entries.food, `${OTHER}%`)).orderBy(asc(entries.id)),
   ])
   const foods: Food[] = [
     ...recipes.map((recipe) => ({ ...recipe, unit: 'portie', amount: 1 })),

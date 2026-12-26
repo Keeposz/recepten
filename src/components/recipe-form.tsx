@@ -42,6 +42,7 @@ export type RecipeFormInitial = {
   proteinG: number | null
   carbsG: number | null
   fatG: number | null
+  kcal: number | null
   notes: string | null
   imagePath: string | null
   ingredients: { quantity: string | null; name: string }[]
@@ -75,6 +76,7 @@ function toDefaults(
     proteinG: initial?.proteinG != null ? String(initial.proteinG) : '',
     carbsG: initial?.carbsG != null ? String(initial.carbsG) : '',
     fatG: initial?.fatG != null ? String(initial.fatG) : '',
+    kcal: initial?.kcal != null ? String(initial.kcal) : '',
     notes: initial?.notes ?? '',
     ingredients: initial?.ingredients?.length
       ? initial.ingredients.map((i) => ({ quantity: i.quantity ?? '', name: i.name }))
@@ -105,13 +107,14 @@ export function RecipeForm({ categories, initialCategorySlug, initial }: Props) 
     formState: { errors },
   } = form
   const categoryId = watch('categoryId')
-  const [proteinG, carbsG, fatG] = watch(['proteinG', 'carbsG', 'fatG'])
-  const hasMacros = [proteinG, carbsG, fatG].some((v) => v.trim() !== '')
-  const computedKcal = Math.round(
+  const [proteinG, carbsG, fatG, kcal] = watch(['proteinG', 'carbsG', 'fatG', 'kcal'])
+  const hasNutrition = [proteinG, carbsG, fatG, kcal].some((v) => v.trim() !== '')
+  const shownKcal = Math.round(
     kcalOf({
       proteinG: parseDecimal(proteinG),
       carbsG: parseDecimal(carbsG),
       fatG: parseDecimal(fatG),
+      kcal: kcal.trim() === '' ? null : parseDecimal(kcal),
     }),
   )
 
@@ -140,6 +143,7 @@ export function RecipeForm({ categories, initialCategorySlug, initial }: Props) 
     fd.set('proteinG', values.proteinG)
     fd.set('carbsG', values.carbsG)
     fd.set('fatG', values.fatG)
+    fd.set('kcal', values.kcal)
     fd.set('notes', values.notes)
     fd.set('ingredients', JSON.stringify(values.ingredients))
     fd.set('steps', JSON.stringify(values.steps))
@@ -222,9 +226,9 @@ export function RecipeForm({ categories, initialCategorySlug, initial }: Props) 
         <div className="flex items-baseline justify-between gap-3">
           <Label className="text-base">Voedingswaarde per portie</Label>
           <span className="font-mono text-xs text-muted-foreground">
-            {hasMacros ? (
+            {hasNutrition ? (
               <>
-                ≈ <span className="font-semibold text-foreground">{computedKcal}</span> kcal
+                ≈ <span className="font-semibold text-foreground">{shownKcal}</span> kcal
               </>
             ) : (
               'optioneel'
@@ -232,9 +236,9 @@ export function RecipeForm({ categories, initialCategorySlug, initial }: Props) 
           </span>
         </div>
         <p className="text-xs text-muted-foreground">
-          Per 1 portie. kcal wordt automatisch berekend uit de macro’s (4/4/9) — geen apart veld.
+          Per 1 portie. Laat kcal leeg, dan wordt ze berekend uit de macro’s (4/4/9). Vul ze zelf in bij alcohol.
         </p>
-        <div className="grid gap-4 sm:grid-cols-3">
+        <div className="grid gap-4 sm:grid-cols-4">
           <div className="grid gap-1.5">
             <Label htmlFor="proteinG">Eiwit (g)</Label>
             <Input
@@ -270,6 +274,10 @@ export function RecipeForm({ categories, initialCategorySlug, initial }: Props) 
               placeholder="3,7"
               {...register('fatG')}
             />
+          </div>
+          <div className="grid gap-1.5">
+            <Label htmlFor="kcal">Kcal (optioneel)</Label>
+            <Input id="kcal" type="number" min={0} step="any" inputMode="decimal" {...register('kcal')} />
           </div>
         </div>
       </section>

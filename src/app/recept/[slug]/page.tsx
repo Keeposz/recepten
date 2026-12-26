@@ -32,14 +32,15 @@ export default async function RecipePage({
   const prep = formatMinutes(recipe.prepMinutes)
   const cook = formatMinutes(recipe.cookMinutes)
 
-  const hasMacros =
-    recipe.proteinG != null || recipe.carbsG != null || recipe.fatG != null
-  const kcal = hasMacros
+  const hasNutrition =
+    recipe.proteinG != null || recipe.carbsG != null || recipe.fatG != null || recipe.kcal != null
+  const kcal = hasNutrition
     ? Math.round(
         kcalOf({
           proteinG: recipe.proteinG ?? 0,
           carbsG: recipe.carbsG ?? 0,
           fatG: recipe.fatG ?? 0,
+          kcal: recipe.kcal,
         }),
       )
     : null
@@ -74,7 +75,7 @@ export default async function RecipePage({
           )}
         </div>
         <div className="flex gap-2 print:hidden">
-          {hasMacros && <AddToLoggerButton slug={recipe.slug} title={recipe.title} />}
+          {hasNutrition && <AddToLoggerButton slug={recipe.slug} title={recipe.title} />}
           <Link
             href={`/recept/${recipe.slug}/bewerken`}
             className="inline-flex items-center gap-1.5 border-2 border-foreground bg-background px-3 py-2 font-display uppercase text-xs tracking-wide shadow-[3px_3px_0_0_var(--foreground)] transition-transform hover:-translate-x-[1px] hover:-translate-y-[1px] hover:shadow-[4px_4px_0_0_var(--foreground)] active:translate-x-[1px] active:translate-y-[1px] active:shadow-[1px_1px_0_0_var(--foreground)]"
@@ -124,7 +125,7 @@ export default async function RecipePage({
         </dl>
       )}
 
-      {hasMacros && (
+      {hasNutrition && (
         <div className="mb-10">
           <div className="mb-2 flex items-baseline justify-between">
             <h2 className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">

@@ -34,6 +34,7 @@ function parseFormData(formData: FormData) {
     proteinG: formData.get('proteinG') ?? '',
     carbsG: formData.get('carbsG') ?? '',
     fatG: formData.get('fatG') ?? '',
+    kcal: formData.get('kcal') ?? '',
     notes: formData.get('notes') ?? '',
     ingredients: parseJson(formData.get('ingredients')) ?? [],
     steps: parseJson(formData.get('steps')) ?? [],
@@ -87,6 +88,7 @@ export async function createRecipe(formData: FormData): Promise<ActionResult> {
           proteinG: input.proteinG,
           carbsG: input.carbsG,
           fatG: input.fatG,
+          kcal: input.kcal,
           notes: input.notes,
           imagePath,
         })
@@ -187,6 +189,7 @@ export async function updateRecipe(
           proteinG: input.proteinG,
           carbsG: input.carbsG,
           fatG: input.fatG,
+          kcal: input.kcal,
           notes: input.notes,
           ...(newImagePath !== undefined ? { imagePath: newImagePath } : {}),
           updatedAt: sql`(CURRENT_TIMESTAMP)`,
