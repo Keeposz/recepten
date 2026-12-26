@@ -5,12 +5,12 @@ import { toast } from 'sonner'
 
 import { unlogFood } from '@/lib/logger-actions'
 
-/** Logt met één tik, met een melding waarmee je het ongedaan maakt. */
-export function useLogFood() {
+/** Logt met één tik, met een melding waarmee je het ongedaan maakt. Zonder vorige dag is het voor vandaag. */
+export function useLogFood(past?: string) {
   const [pending, startTransition] = useTransition()
 
   function undo(id: number) {
-    unlogFood(id).catch(() => toast.error('Niet ongedaan gemaakt, probeer opnieuw'))
+    unlogFood(id, past).catch(() => toast.error('Niet ongedaan gemaakt, probeer opnieuw'))
   }
   function log(name: string, save: () => Promise<number>) {
     startTransition(async () => {

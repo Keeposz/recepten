@@ -87,6 +87,12 @@ export const logDays = sqliteTable('log_day', {
   fatG: real('fat_g').notNull(),
 })
 
+/** Wat je zelf instelt, zoals je kcal-doel. */
+export const settings = sqliteTable('setting', {
+  key: text('key').primaryKey(),
+  value: real('value').notNull(),
+})
+
 export type Category = typeof categories.$inferSelect
 export type NewCategory = typeof categories.$inferInsert
 export type Recipe = typeof recipes.$inferSelect

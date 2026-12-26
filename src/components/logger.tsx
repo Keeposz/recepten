@@ -13,17 +13,28 @@ import { Input } from '@/components/ui/input'
 import { useLogFood } from '@/components/use-log-food'
 import type { FoodEntry } from '@/db/schema'
 import type { Food } from '@/lib/foods'
-import { changeAmount, logFood, logOther, unlogFood } from '@/lib/logger-actions'
+import { changeAmount, changeGoal, logFood, logOther, unlogFood } from '@/lib/logger-actions'
 import { kcalOf, type Macros } from '@/lib/nutrition'
 import { matcher } from '@/lib/search'
 import { cn } from '@/lib/utils'
 
 const SHOWN_WITHOUT_SEARCH = 5
 
-export function Logger({ foods, entries }: { foods: Food[]; entries: FoodEntry[] }) {
+export function Logger({
+  foods,
+  entries,
+  goal,
+  past,
+}: {
+  foods: Food[]
+  entries: FoodEntry[]
+  goal: number | null
+  /** De vorige dag die je bekijkt, leeg voor vandaag. */
+  past?: string
+}) {
   const router = useRouter()
   const [search, setSearch] = useState('')
-  const { log, pending } = useLogFood()
+  const { log, pending } = useLogFood(past)
   // De volgorde blijft staan zolang de pagina open is, anders tik je na het loggen op iets anders.
   const [order] = useState(() => new Map(foods.map((food, index) => [food.key, index])))
   const sorted = foods.toSorted((a, b) => (order.get(a.key) ?? -1) - (order.get(b.key) ?? -1))
@@ -48,7 +59,7 @@ export function Logger({ foods, entries }: { foods: Food[]; entries: FoodEntry[]
 
   return (
     <div className="space-y-10">
-      <DayTotal entries={entries} />
+      <DayTotal entries={entries} goal={goal} past={past} />
 
       <div className="grid gap-10 lg:grid-cols-2">
         <section className="min-w-0">
@@ -61,7 +72,7 @@ export function Logger({ foods, entries }: { foods: Food[]; entries: FoodEntry[]
                   <button
                     type="button"
                     disabled={pending}
-                    onClick={() => log(food.name, () => logFood(food.key))}
+                    onClick={() => log(food.name, () => logFood(food.key, past))}
                     className="group flex h-full w-full items-center gap-3 px-3 py-2 text-left hover:bg-muted"
                   >
                     <Thumbnail name={food.name} imagePath={food.imagePath} />
@@ -88,7 +99,7 @@ export function Logger({ foods, entries }: { foods: Food[]; entries: FoodEntry[]
                     proteinG: value('proteinG'),
                     carbsG: value('carbsG'),
                     fatG: value('fatG'),
-                  })
+                  }, past)
                   setSearch('')
                   return id
                 })
@@ -111,11 +122,11 @@ export function Logger({ foods, entries }: { foods: Food[]; entries: FoodEntry[]
         </section>
 
         <section className="min-w-0">
-          <h2 className="mb-3 font-display text-2xl uppercase tracking-tight">Vandaag</h2>
+          <h2 className="mb-3 font-display text-2xl uppercase tracking-tight">{past ? 'Gegeten' : 'Vandaag'}</h2>
           {entries.length > 0 ? (
             <ul className={LIST}>
               {entries.map((entry) => (
-                <EntryRow key={entry.id} entry={entry} imagePath={photos.get(entry.food)} />
+                <EntryRow key={entry.id} entry={entry} past={past} imagePath={photos.get(entry.food)} />
               ))}
             </ul>
           ) : (
@@ -134,7 +145,7 @@ const LIST = 'mt-3 grid auto-rows-fr grid-cols-1 border-2 border-foreground bg-c
 const ROW = 'min-h-19 border-b border-foreground/20 last:border-b-0'
 
 const NUMBER =
-  '[appearance:textfield] border-2 border-foreground bg-card px-1 text-center tabular-nums [&::-webkit-inner-spin-button]:appearance-none'
+  'h-8 rounded-lg [appearance:textfield] px-1 text-center tabular-nums [&::-webkit-inner-spin-button]:appearance-none'
 
 function OtherInput({ label, ...props }: { label: string; name: string; min?: number; required?: boolean }) {
   return (
@@ -188,17 +199,34 @@ function Kcal({ value }: { value: number }) {
   )
 }
 
-function DayTotal({ entries }: { entries: FoodEntry[] }) {
+function DayTotal({ entries, goal, past }: { entries: FoodEntry[]; goal: number | null; past?: string }) {
   const sum = (value: (entry: FoodEntry) => number) =>
     Math.round(entries.reduce((total, entry) => total + value(entry) * entry.amount, 0))
+
+  const kcal = sum(kcalOf)
 
   return (
     <section className="grid border-2 border-foreground bg-card shadow-[6px_6px_0_0_var(--foreground)] sm:grid-cols-2">
       <div className="p-5">
-        <h2 className="text-sm text-muted-foreground">Vandaag gegeten</h2>
+        <h2 className="text-sm text-muted-foreground">{past ? 'Gegeten' : 'Vandaag gegeten'}</h2>
         <p className="mt-1 font-display text-6xl leading-none tabular-nums">
-          {sum(kcalOf)} <span className="text-2xl">kcal</span>
+          {kcal} <span className="text-2xl">kcal</span>
         </p>
+        {goal && (
+          <div className="mt-4 h-3 border-2 border-foreground" aria-hidden="true">
+            <div className="h-full bg-accent" style={{ width: `${Math.min(100, (kcal / goal) * 100)}%` }} />
+          </div>
+        )}
+        <div className="mt-3 flex items-center justify-between gap-3 text-sm">
+          <p className="font-medium tabular-nums">
+            {!goal
+              ? 'Vul je doel in om te zien wat je nog over hebt.'
+              : kcal > goal
+                ? `${kcal - goal} kcal boven je doel`
+                : `Nog ${goal - kcal} kcal over`}
+          </p>
+          <GoalInput key={goal} goal={goal} />
+        </div>
       </div>
       <dl className="grid grid-cols-3 divide-x-2 divide-foreground border-t-2 border-foreground sm:border-t-0 sm:border-l-2">
         {MACROS.map((macro) => (
@@ -215,7 +243,44 @@ function DayTotal({ entries }: { entries: FoodEntry[] }) {
   )
 }
 
-function EntryRow({ entry, imagePath }: { entry: FoodEntry; imagePath?: string | null }) {
+function GoalInput({ goal }: { goal: number | null }) {
+  const [draft, setDraft] = useState(goal?.toString() ?? '')
+
+  async function save(input: HTMLInputElement) {
+    // Bij iets als '12e' geeft de browser een lege waarde: dat mag je doel niet wissen.
+    const next = input.validity.badInput ? NaN : draft === '' ? null : Number(draft)
+    if (next === goal) return
+    try {
+      await changeGoal(next)
+    } catch {
+      input.value = ''
+      setDraft(goal?.toString() ?? '')
+      toast.error('Doel niet bewaard', { description: 'Vul een getal tussen 500 en 10000 in.' })
+    }
+  }
+
+  return (
+    <label className="flex shrink-0 items-center gap-2 text-muted-foreground">
+      Doel
+      <Input
+        type="number"
+        min={500}
+        max={10_000}
+        inputMode="numeric"
+        value={draft}
+        onChange={(e) => setDraft(e.target.value)}
+        onFocus={(e) => e.target.select()}
+        onBlur={(e) => save(e.currentTarget)}
+        onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
+        className={cn('w-18 text-foreground', NUMBER)}
+        placeholder="kcal"
+        aria-label="Doel in kcal per dag"
+      />
+    </label>
+  )
+}
+
+function EntryRow({ entry, past, imagePath }: { entry: FoodEntry; past?: string; imagePath?: string | null }) {
   const router = useRouter()
   // Wat je intikt, tot het bewaard is.
   const [draft, setDraft] = useState<string | null>(null)
@@ -227,7 +292,7 @@ function EntryRow({ entry, imagePath }: { entry: FoodEntry; imagePath?: string |
   async function save() {
     if (draft === null) return
     try {
-      await changeAmount(entry.id, Number(draft))
+      await changeAmount(entry.id, Number(draft), past)
     } catch {
       failed('Hoeveelheid niet bewaard')
     }
@@ -256,7 +321,7 @@ function EntryRow({ entry, imagePath }: { entry: FoodEntry; imagePath?: string |
         type="button"
         variant="ghost"
         size="icon"
-        onClick={() => unlogFood(entry.id).catch(() => failed('Niet verwijderd'))}
+        onClick={() => unlogFood(entry.id, past).catch(() => failed('Niet verwijderd'))}
         aria-label={`Verwijder ${entry.name}`}
       >
         <Trash2 className="h-4 w-4" />
