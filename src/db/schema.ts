@@ -22,11 +22,12 @@ export const recipes = sqliteTable(
     prepMinutes: integer('prep_minutes'),
     cookMinutes: integer('cook_minutes'),
     // Voedingswaarde per portie. Nullable — niet elk recept heeft (al) macro's.
-    // kcal wordt niet opgeslagen maar altijd berekend uit deze drie (zie lib/nutrition.ts),
-    // zodat de calorieën nooit uit sync raken met de macro's.
     proteinG: real('protein_g'),
     carbsG: real('carbs_g'),
     fatG: real('fat_g'),
+    // Leeg: berekend uit de macro's (zie lib/nutrition.ts), zodat ze niet uit sync raken.
+    // Ingevuld: als die som niet klopt, zoals bij alcohol.
+    kcal: real('kcal'),
     imagePath: text('image_path'),
     notes: text('notes'),
     createdAt: text('created_at')
@@ -73,7 +74,7 @@ export const foodEntries = sqliteTable('food_entry', {
   proteinG: real('protein_g').notNull(),
   carbsG: real('carbs_g').notNull(),
   fatG: real('fat_g').notNull(),
-  // Enkel voor zelf ingevuld eten. Niet ingevulde macro's staan dan op 0.
+  // Enkel als de kcal zelf ingevuld is. Niet ingevulde macro's staan dan op 0.
   kcal: real('kcal'),
 })
 

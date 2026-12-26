@@ -26,6 +26,7 @@ export default async function EditRecipePage({
     proteinG: recipe.proteinG,
     carbsG: recipe.carbsG,
     fatG: recipe.fatG,
+    kcal: recipe.kcal,
     notes: recipe.notes,
     imagePath: recipe.imagePath,
     ingredients: recipe.ingredients.map((ing) => ({
