@@ -2,10 +2,12 @@
 
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { Plus, Search, Trash2 } from 'lucide-react'
+import { Plus, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
 
 import { FoodPhoto } from '@/components/food-photo'
+import { MACROS, MacroBadge, MacroLine } from '@/components/macros'
+import { SearchInput } from '@/components/search-input'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { useLogFood } from '@/components/use-log-food'
@@ -13,11 +15,10 @@ import type { FoodEntry } from '@/db/schema'
 import type { Food } from '@/lib/foods'
 import { changeAmount, logFood, logOther, unlogFood } from '@/lib/logger-actions'
 import { kcalOf, type Macros } from '@/lib/nutrition'
+import { matcher } from '@/lib/search'
 import { cn } from '@/lib/utils'
 
 const SHOWN_WITHOUT_SEARCH = 5
-
-const plain = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
 
 export function Logger({ foods, entries }: { foods: Food[]; entries: FoodEntry[] }) {
   const router = useRouter()
@@ -40,10 +41,8 @@ export function Logger({ foods, entries }: { foods: Food[]; entries: FoodEntry[]
     }
   }, [router])
 
-  const words = plain(search).split(/\s+/).filter(Boolean)
-  const found = words.length
-    ? sorted.filter((food) => words.every((word) => plain(food.name).includes(word)))
-    : sorted.slice(0, SHOWN_WITHOUT_SEARCH)
+  const matches = matcher(search)
+  const found = matches ? sorted.filter((food) => matches(food.name)) : sorted.slice(0, SHOWN_WITHOUT_SEARCH)
 
   const photos = new Map(foods.map((food) => [food.key, food.imagePath]))
 
@@ -54,18 +53,7 @@ export function Logger({ foods, entries }: { foods: Food[]; entries: FoodEntry[]
       <div className="grid gap-10 lg:grid-cols-2">
         <section className="min-w-0">
           <h2 className="mb-3 font-display text-2xl uppercase tracking-tight">Toevoegen</h2>
-          <div className="relative">
-            <Search className="pointer-events-none absolute top-1/2 left-4 h-5 w-5 -translate-y-1/2" aria-hidden="true" />
-            <Input
-              type="search"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Wat heb je gegeten?"
-              aria-label="Zoek eten"
-              maxLength={100}
-              className="h-14 rounded-none border-2 border-foreground bg-card pr-4 pl-12 text-lg md:text-lg"
-            />
-          </div>
+          <SearchInput value={search} onChange={setSearch} placeholder="Wat heb je gegeten?" label="Zoek eten" />
           {found.length > 0 && (
             <ul className={LIST}>
               {found.map((food) => (
@@ -87,7 +75,7 @@ export function Logger({ foods, entries }: { foods: Food[]; entries: FoodEntry[]
               ))}
             </ul>
           )}
-          {words.length > 0 && (
+          {matches && (
             <form
               className="mt-3 space-y-3 border-2 border-dashed border-foreground/40 p-3"
               onSubmit={(e) => {
@@ -145,12 +133,6 @@ export function Logger({ foods, entries }: { foods: Food[]; entries: FoodEntry[]
 const LIST = 'mt-3 grid auto-rows-fr grid-cols-1 border-2 border-foreground bg-card'
 const ROW = 'min-h-19 border-b border-foreground/20 last:border-b-0'
 
-const MACROS = [
-  { key: 'proteinG', label: 'Protein', color: 'bg-[#3987e5]' },
-  { key: 'carbsG', label: 'Carbs', color: 'bg-[#1baf7a]' },
-  { key: 'fatG', label: 'Fat', color: 'bg-[#eda100]' },
-] as const
-
 const NUMBER =
   '[appearance:textfield] border-2 border-foreground bg-card px-1 text-center tabular-nums [&::-webkit-inner-spin-button]:appearance-none'
 
@@ -192,30 +174,7 @@ function FoodLabel({ name, detail, food }: { name: string; detail: string; food?
     <span className="min-w-0 flex-1">
       <span className="line-clamp-2 leading-tight font-medium break-words">{name}</span>
       <span className="mt-0.5 block text-xs text-muted-foreground">{detail}</span>
-      {/* Alles op 0 betekent dat enkel de kcal bekend is. */}
-      {food && MACROS.some(({ key }) => food[key] > 0) && (
-        <span className="mt-1 flex gap-2.5 text-xs font-medium tabular-nums">
-          {MACROS.map((macro) => (
-            <span key={macro.key} className="flex items-center gap-1" title={`${macro.label} in grams`}>
-              <MacroBadge macro={macro} />
-              <span className="sr-only">{macro.label} in grams</span>
-              {Math.round(food[macro.key] * food.amount)}
-            </span>
-          ))}
-        </span>
-      )}
-    </span>
-  )
-}
-
-/** Vaste letter en kleur per macro. Het dagtotaal is de legende voor de rijen. */
-function MacroBadge({ macro }: { macro: (typeof MACROS)[number] }) {
-  return (
-    <span
-      aria-hidden="true"
-      className={cn('flex size-4 shrink-0 items-center justify-center rounded-sm text-[10px] leading-none font-bold text-foreground', macro.color)}
-    >
-      {macro.label[0]}
+      {food && <MacroLine macros={food} amount={food.amount} className="mt-1" />}
     </span>
   )
 }

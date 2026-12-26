@@ -23,9 +23,12 @@ export function DeleteRecipeButton({ slug, title }: { slug: string; title: strin
 
   return (
     <AlertDialog>
-      <AlertDialogTrigger className="inline-flex items-center gap-1.5 border-2 border-foreground bg-background px-3 py-2 font-display uppercase text-xs tracking-wide text-destructive shadow-[3px_3px_0_0_var(--foreground)] transition-transform hover:-translate-x-[1px] hover:-translate-y-[1px] hover:shadow-[4px_4px_0_0_var(--foreground)] active:translate-x-[1px] active:translate-y-[1px] active:shadow-[1px_1px_0_0_var(--foreground)]">
-        <Trash2 className="h-3.5 w-3.5" strokeWidth={2.5} />
-        Verwijderen
+      <AlertDialogTrigger
+        aria-label="Recept verwijderen"
+        title="Recept verwijderen"
+        className="ml-auto flex size-10 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-destructive"
+      >
+        <Trash2 className="h-4 w-4" />
       </AlertDialogTrigger>
       <AlertDialogContent>
         <AlertDialogHeader>

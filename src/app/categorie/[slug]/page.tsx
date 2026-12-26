@@ -2,7 +2,7 @@ import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { Plus } from 'lucide-react'
 
-import { RecipeCard } from '@/components/recipe-card'
+import { RecipeGrid } from '@/components/recipe-card'
 import { getCategoryBySlug, listRecipesByCategory } from '@/lib/queries'
 
 export const dynamic = 'force-dynamic'
@@ -19,7 +19,7 @@ export default async function CategoryPage({
   const recipes = await listRecipesByCategory(category.id)
 
   return (
-    <main className="mx-auto max-w-6xl px-6 py-10">
+    <main className="mx-auto max-w-6xl px-6 py-6 sm:py-10">
       <div className="mb-6 font-mono text-xs uppercase tracking-wider text-muted-foreground">
         <Link href="/" className="hover:text-foreground">
           Recepten
@@ -28,12 +28,9 @@ export default async function CategoryPage({
         <span className="text-foreground">{category.name}</span>
       </div>
 
-      <div className="mb-10 flex flex-wrap items-end justify-between gap-6">
+      <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="font-mono text-xs uppercase tracking-[0.3em] text-muted-foreground">
-            Categorie
-          </p>
-          <h1 className="mt-2 font-display text-6xl uppercase leading-[0.95] tracking-tight sm:text-7xl">
+          <h1 className="font-display text-5xl uppercase leading-[0.95] tracking-tight sm:text-6xl">
             {category.name}
           </h1>
           <p className="mt-3 font-mono text-xs uppercase tracking-wider text-muted-foreground">
@@ -67,11 +64,7 @@ export default async function CategoryPage({
           </Link>
         </div>
       ) : (
-        <ul className="grid auto-rows-fr gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {recipes.map((recipe) => (
-            <RecipeCard key={recipe.id} recipe={recipe} description={recipe.description} />
-          ))}
-        </ul>
+        <RecipeGrid recipes={recipes} />
       )}
     </main>
   )
