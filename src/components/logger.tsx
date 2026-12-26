@@ -10,19 +10,20 @@ import { Input } from '@/components/ui/input'
 import { useLogFood } from '@/components/use-log-food'
 import type { FoodEntry } from '@/db/schema'
 import type { Food } from '@/lib/foods'
-import { changeAmount, unlogFood } from '@/lib/logger-actions'
+import { changeAmount, logFood, logOther, unlogFood } from '@/lib/logger-actions'
 import { kcalOf, type Macros } from '@/lib/nutrition'
 
 const SHOWN_WITHOUT_SEARCH = 5
 
 const plain = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
 
-export function Logger({ foods: initialFoods, entries }: { foods: Food[]; entries: FoodEntry[] }) {
+export function Logger({ foods, entries }: { foods: Food[]; entries: FoodEntry[] }) {
   const router = useRouter()
   const [search, setSearch] = useState('')
   const { log, pending } = useLogFood()
   // De volgorde blijft staan zolang de pagina open is, anders tik je na het loggen op iets anders.
-  const [foods] = useState(initialFoods)
+  const [order] = useState(() => new Map(foods.map((food, index) => [food.key, index])))
+  const sorted = foods.toSorted((a, b) => (order.get(a.key) ?? -1) - (order.get(b.key) ?? -1))
 
   // Een ander toestel kan intussen iets gelogd hebben, of het is een nieuwe dag.
   useEffect(() => {
@@ -39,8 +40,8 @@ export function Logger({ foods: initialFoods, entries }: { foods: Food[]; entrie
 
   const words = plain(search).split(/\s+/).filter(Boolean)
   const found = words.length
-    ? foods.filter((food) => words.every((word) => plain(food.name).includes(word)))
-    : foods.slice(0, SHOWN_WITHOUT_SEARCH)
+    ? sorted.filter((food) => words.every((word) => plain(food.name).includes(word)))
+    : sorted.slice(0, SHOWN_WITHOUT_SEARCH)
 
   return (
     <div className="grid gap-10 lg:grid-cols-2">
@@ -51,6 +52,7 @@ export function Logger({ foods: initialFoods, entries }: { foods: Food[]; entrie
           onChange={(e) => setSearch(e.target.value)}
           placeholder="Wat heb je gegeten?"
           aria-label="Zoek eten"
+          maxLength={100}
           className="h-14 rounded-none border-2 border-foreground px-4 text-lg md:text-lg"
         />
         <ul className="mt-3 border-2 border-foreground">
@@ -59,7 +61,7 @@ export function Logger({ foods: initialFoods, entries }: { foods: Food[]; entrie
               <button
                 type="button"
                 disabled={pending}
-                onClick={() => log(food)}
+                onClick={() => log(food.name, () => logFood(food.key))}
                 className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-accent/10"
               >
                 <FoodLabel {...food} />
@@ -67,8 +69,40 @@ export function Logger({ foods: initialFoods, entries }: { foods: Food[]; entrie
               </button>
             </li>
           ))}
-          {found.length === 0 && (
-            <li className="px-4 py-3 text-sm text-muted-foreground">Niets gevonden.</li>
+          {words.length > 0 && (
+            <li className="px-4 py-3">
+              <form
+                className="flex items-center gap-2"
+                onSubmit={(e) => {
+                  e.preventDefault()
+                  const kcal = Number(new FormData(e.currentTarget).get('kcal'))
+                  log(search.trim(), async () => {
+                    const id = await logOther(search, kcal)
+                    setSearch('')
+                    return id
+                  })
+                }}
+              >
+                <span className="min-w-0 flex-1">
+                  <span className="block font-medium break-words">{search}</span>
+                  <span className="font-mono text-xs text-muted-foreground">Staat er niet bij? Vul de kcal in.</span>
+                </span>
+                <Input
+                  name="kcal"
+                  type="number"
+                  required
+                  min={1}
+                  max={10_000}
+                  inputMode="numeric"
+                  placeholder="kcal"
+                  aria-label={`Kcal van ${search}`}
+                  className="w-20 border-2 border-foreground text-center tabular-nums"
+                />
+                <Button type="submit" disabled={pending}>
+                  Log
+                </Button>
+              </form>
+            </li>
           )}
         </ul>
       </section>

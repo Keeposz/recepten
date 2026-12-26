@@ -3,7 +3,7 @@
 import { useTransition } from 'react'
 import { toast } from 'sonner'
 
-import { logFood, unlogFood } from '@/lib/logger-actions'
+import { unlogFood } from '@/lib/logger-actions'
 
 /** Logt met één tik, met een melding waarmee je het ongedaan maakt. */
 export function useLogFood() {
@@ -12,16 +12,16 @@ export function useLogFood() {
   function undo(id: number) {
     unlogFood(id).catch(() => toast.error('Niet ongedaan gemaakt, probeer opnieuw'))
   }
-  function log(food: { key: string; name: string }) {
+  function log(name: string, save: () => Promise<number>) {
     startTransition(async () => {
       try {
-        const id = await logFood(food.key)
+        const id = await save()
         toast.success('Gelogd', {
-          description: food.name,
+          description: name,
           action: { label: 'Ongedaan maken', onClick: () => undo(id) },
         })
       } catch {
-        toast.error('Niet gelogd, probeer opnieuw', { description: food.name })
+        toast.error('Niet gelogd, probeer opnieuw', { description: name })
       }
     })
   }

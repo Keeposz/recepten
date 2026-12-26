@@ -6,7 +6,7 @@ import Database from 'better-sqlite3'
 
 import { GET } from '@/app/api/logger/route'
 import { db, schema } from '@/db'
-import { addEntry, listEntries, listFoods, removeEntry, setAmount } from '@/lib/food-log'
+import { addEntry, addOther, listEntries, listFoods, removeEntry, setAmount } from '@/lib/food-log'
 import { runStartupTasks } from '@/lib/startup'
 
 const TODAY = '2026-12-25'
@@ -72,6 +72,30 @@ test('wat gelogd is, verandert niet als het recept later wijzigt of verdwijnt', 
   assert.equal((await days('2026-12-24'))[0].kcal, 450)
   await db.delete(schema.recipes)
   assert.equal((await days('2026-12-24'))[0].kcal, 450)
+})
+
+test('eten zonder recept telt mee met enkel kcal', async () => {
+  await addEntry(TODAY, 'chili')
+  const id = await addOther(TODAY, '  Frietje  ', 480)
+  assert.deepEqual(await days(TODAY), [{ date: TODAY, proteinG: 40, carbsG: 50, fatG: 10, kcal: 930 }])
+  await setAmount(TODAY, id, 0.5)
+  assert.equal((await days(TODAY))[0].kcal, 690)
+})
+
+test('eten zonder recept is later met één tik te loggen, met de laatste kcal', async () => {
+  await addOther('2026-12-24', 'frietje', 480)
+  await addOther('2026-12-24', 'Frietje', 500)
+  const [first, ...rest] = await listFoods()
+  assert.deepEqual([first!.name, first!.kcal, first!.amount], ['Frietje', 500, 1])
+  assert.ok(!rest.some((food) => food.name.toLowerCase() === 'frietje'))
+  await addEntry(TODAY, first!.key)
+  assert.equal((await days(TODAY))[0].kcal, 500)
+})
+
+test('eten zonder naam of met onmogelijke kcal wordt geweigerd', async () => {
+  for (const kcal of [0, -5, NaN, 1e9]) await assert.rejects(addOther(TODAY, 'Frietje', kcal))
+  await assert.rejects(addOther(TODAY, '   ', 480))
+  assert.deepEqual(await listEntries(TODAY), [])
 })
 
 test('onzin wordt geweigerd en verandert niets', async () => {

@@ -65,7 +65,7 @@ export const steps = sqliteTable('step', {
 export const foodEntries = sqliteTable('food_entry', {
   id: integer('id').primaryKey({ autoIncrement: true }),
   date: text('date').notNull(),
-  // Slug van een recept, een sleutel uit lib/foods.ts, of 'basis:eerder' voor wat uit log_day komt.
+  // Slug van een recept, een sleutel uit lib/foods.ts, 'vrij:' met de naam, of 'basis:eerder' voor wat uit log_day komt.
   food: text('food').notNull(),
   name: text('name').notNull(),
   unit: text('unit').notNull(),
@@ -73,6 +73,8 @@ export const foodEntries = sqliteTable('food_entry', {
   proteinG: real('protein_g').notNull(),
   carbsG: real('carbs_g').notNull(),
   fatG: real('fat_g').notNull(),
+  // Enkel voor eten waarvan de macro's niet gekend zijn, die staan dan op 0.
+  kcal: real('kcal'),
 })
 
 /** Het vorige eetdagboek. Overgezet naar food_entry en enkel bewaard omdat er nog geen back-up is. */
