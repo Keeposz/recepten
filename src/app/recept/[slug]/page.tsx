@@ -5,6 +5,7 @@ import { Pencil } from 'lucide-react'
 
 import { AddToLoggerButton } from '@/components/add-to-logger-button'
 import { DeleteRecipeButton } from '@/components/delete-recipe-button'
+import { IngredientList } from '@/components/ingredient-list'
 import { MACROS, MacroBadge } from '@/components/macros'
 import { imageUrl } from '@/lib/image-url'
 import { formatGrams, kcalOf, nutritionOf } from '@/lib/nutrition'
@@ -109,24 +110,7 @@ export default async function RecipePage({
         </section>
       )}
 
-      <section className="mb-12">
-        <h2 className="mb-4 font-display text-3xl uppercase tracking-tight">Ingrediënten</h2>
-        <ul className="border-2 border-foreground">
-          {recipe.ingredients.map((ing, idx) => (
-            <li
-              key={ing.id}
-              className={`flex items-baseline gap-4 px-4 py-3 ${
-                idx !== recipe.ingredients.length - 1 ? 'border-b border-foreground/20' : ''
-              }`}
-            >
-              <span className="min-w-20 font-mono text-sm font-semibold tabular-nums text-accent">
-                {ing.quantity}
-              </span>
-              <span className="flex-1">{ing.name}</span>
-            </li>
-          ))}
-        </ul>
-      </section>
+      <IngredientList ingredients={recipe.ingredients} servings={recipe.servings} />
 
       <section className="mb-12">
         <h2 className="mb-4 font-display text-3xl uppercase tracking-tight">Bereiding</h2>

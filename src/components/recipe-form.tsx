@@ -5,7 +5,7 @@ import Link from 'next/link'
 import { useState, useTransition } from 'react'
 import { useFieldArray, useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { GripVertical, Trash2 } from 'lucide-react'
+import { Camera, Plus, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
 
 import { Button, buttonVariants } from '@/components/ui/button'
@@ -177,10 +177,11 @@ export function RecipeForm({ categories, initialCategorySlug, initial }: Props) 
         <div className="grid gap-1.5">
           <Label htmlFor="categoryId">Categorie</Label>
           <Select
+            items={categories.map((c) => ({ value: String(c.id), label: c.name }))}
             value={categoryId}
             onValueChange={(v) => setValue('categoryId', v ?? '', { shouldValidate: true })}
           >
-            <SelectTrigger id="categoryId">
+            <SelectTrigger id="categoryId" className="w-full">
               <SelectValue placeholder="Kies een categorie" />
             </SelectTrigger>
             <SelectContent>
@@ -206,17 +207,17 @@ export function RecipeForm({ categories, initialCategorySlug, initial }: Props) 
           />
         </div>
 
-        <div className="grid gap-4 sm:grid-cols-3">
+        <div className="grid grid-cols-3 gap-3">
           <div className="grid gap-1.5">
             <Label htmlFor="servings">Porties</Label>
             <Input id="servings" type="number" min={0} {...register('servings')} />
           </div>
           <div className="grid gap-1.5">
-            <Label htmlFor="prepMinutes">Voorbereiding (min)</Label>
+            <Label htmlFor="prepMinutes">Prep (min)</Label>
             <Input id="prepMinutes" type="number" min={0} {...register('prepMinutes')} />
           </div>
           <div className="grid gap-1.5">
-            <Label htmlFor="cookMinutes">Kooktijd (min)</Label>
+            <Label htmlFor="cookMinutes">Koken (min)</Label>
             <Input id="cookMinutes" type="number" min={0} {...register('cookMinutes')} />
           </div>
         </div>
@@ -224,7 +225,7 @@ export function RecipeForm({ categories, initialCategorySlug, initial }: Props) 
 
       <section className="space-y-3">
         <div className="flex items-baseline justify-between gap-3">
-          <Label className="text-base">Voedingswaarde per portie</Label>
+          <h2 className="font-display text-2xl tracking-tight uppercase">Voedingswaarde per portie</h2>
           <span className="font-mono text-xs text-muted-foreground">
             {hasNutrition ? (
               <>
@@ -238,7 +239,7 @@ export function RecipeForm({ categories, initialCategorySlug, initial }: Props) 
         <p className="text-xs text-muted-foreground">
           Per 1 portie. Laat kcal leeg, dan wordt ze berekend uit de macro’s (4/4/9). Vul ze zelf in bij alcohol.
         </p>
-        <div className="grid gap-4 sm:grid-cols-4">
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
           <div className="grid gap-1.5">
             <Label htmlFor="proteinG">Protein (g)</Label>
             <Input
@@ -283,9 +284,10 @@ export function RecipeForm({ categories, initialCategorySlug, initial }: Props) 
       </section>
 
       <section className="space-y-3">
-        <Label>Foto (optioneel)</Label>
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-start">
-          <div className="relative h-40 w-40 shrink-0 overflow-hidden rounded-xl border bg-muted">
+        <span className="block text-sm leading-none font-medium">Foto (optioneel)</span>
+        <div className="space-y-3">
+          <label className="relative flex aspect-[4/3] max-w-sm cursor-pointer items-center justify-center overflow-hidden border-2 border-dashed border-foreground bg-card hover:bg-muted has-focus-visible:ring-3 has-focus-visible:ring-ring/50">
+            <input type="file" accept="image/*" onChange={onFileChange} className="sr-only" />
             {preview ? (
               <Image src={preview} alt="Nieuwe foto" fill className="object-cover" unoptimized />
             ) : showExistingImage && existingImageUrl ? (
@@ -293,67 +295,55 @@ export function RecipeForm({ categories, initialCategorySlug, initial }: Props) 
                 src={existingImageUrl}
                 alt="Huidige foto"
                 fill
-                sizes="160px"
+                sizes="(min-width: 432px) 384px, 100vw"
                 className="object-cover"
               />
-            ) : (
-              <div className="flex h-full items-center justify-center text-xs text-muted-foreground">
-                Geen foto
-              </div>
-            )}
-          </div>
-          <div className="flex flex-col gap-2">
-            <Input type="file" accept="image/*" onChange={onFileChange} />
-            {isEdit && initial?.imagePath && !preview && !removeExisting && (
-              <Button
+            ) : null}
+            <span className="relative flex items-center gap-2 border-2 border-foreground bg-card px-3 py-2 text-sm font-medium">
+              <Camera className="size-4" aria-hidden="true" />
+              {preview || showExistingImage ? 'Andere foto kiezen' : 'Foto kiezen'}
+            </span>
+          </label>
+          {isEdit && initial?.imagePath && !preview && !removeExisting && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => setRemoveExisting(true)}
+            >
+              Huidige foto verwijderen
+            </Button>
+          )}
+          {isEdit && removeExisting && (
+            <p className="text-sm text-muted-foreground">
+              Foto wordt verwijderd bij opslaan.{' '}
+              <button
                 type="button"
-                variant="ghost"
-                size="sm"
-                onClick={() => setRemoveExisting(true)}
+                className="underline"
+                onClick={() => setRemoveExisting(false)}
               >
-                Huidige foto verwijderen
-              </Button>
-            )}
-            {isEdit && removeExisting && (
-              <p className="text-sm text-muted-foreground">
-                Foto wordt verwijderd bij opslaan.{' '}
-                <button
-                  type="button"
-                  className="underline"
-                  onClick={() => setRemoveExisting(false)}
-                >
-                  Ongedaan maken
-                </button>
-              </p>
-            )}
-          </div>
+                Ongedaan maken
+              </button>
+            </p>
+          )}
         </div>
       </section>
 
       <section className="space-y-3">
-        <div className="flex items-center justify-between">
-          <Label className="text-base">Ingrediënten</Label>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => ingredients.append({ quantity: '', name: '' })}
-          >
-            Toevoegen
-          </Button>
-        </div>
+        <h2 className="font-display text-2xl tracking-tight uppercase">Ingrediënten</h2>
         <ul className="space-y-2">
           {ingredients.fields.map((field, index) => (
-            <li key={field.id} className="flex gap-2">
-              <GripVertical className="mt-2.5 h-4 w-4 shrink-0 text-muted-foreground" />
+            <li key={field.id} className="flex items-center gap-2">
               <Input
                 className="max-w-28"
-                placeholder="Hoeveelheid"
+                placeholder="40 g"
+                aria-label="Hoeveelheid"
                 {...register(`ingredients.${index}.quantity` as const)}
               />
               <Input
                 className="flex-1"
                 placeholder="Ingrediënt"
+                aria-label="Ingrediënt"
                 {...register(`ingredients.${index}.name` as const)}
               />
               <Button
@@ -369,6 +359,15 @@ export function RecipeForm({ categories, initialCategorySlug, initial }: Props) 
             </li>
           ))}
         </ul>
+        <Button
+          type="button"
+          variant="outline"
+          className="h-10 rounded-none border-2"
+          onClick={() => ingredients.append({ quantity: '', name: '' })}
+        >
+          <Plus />
+          Ingrediënt toevoegen
+        </Button>
         {errors.ingredients && (
           <p className="text-sm text-destructive">
             {typeof errors.ingredients.message === 'string'
@@ -379,26 +378,17 @@ export function RecipeForm({ categories, initialCategorySlug, initial }: Props) 
       </section>
 
       <section className="space-y-3">
-        <div className="flex items-center justify-between">
-          <Label className="text-base">Bereiding</Label>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => steps.append({ body: '' })}
-          >
-            Stap toevoegen
-          </Button>
-        </div>
+        <h2 className="font-display text-2xl tracking-tight uppercase">Bereiding</h2>
         <ol className="space-y-2">
           {steps.fields.map((field, index) => (
             <li key={field.id} className="flex gap-2">
-              <span className="mt-2 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-muted text-sm font-semibold">
+              <span className="flex size-10 shrink-0 items-center justify-center border-2 border-foreground bg-accent font-display text-lg leading-none text-accent-foreground">
                 {index + 1}
               </span>
               <Textarea
                 rows={3}
                 placeholder="Beschrijf de stap…"
+                aria-label={`Stap ${index + 1}`}
                 {...register(`steps.${index}.body` as const)}
               />
               <Button
@@ -414,6 +404,15 @@ export function RecipeForm({ categories, initialCategorySlug, initial }: Props) 
             </li>
           ))}
         </ol>
+        <Button
+          type="button"
+          variant="outline"
+          className="h-10 rounded-none border-2"
+          onClick={() => steps.append({ body: '' })}
+        >
+          <Plus />
+          Stap toevoegen
+        </Button>
         {errors.steps && (
           <p className="text-sm text-destructive">
             {typeof errors.steps.message === 'string' ? errors.steps.message : 'Kijk de stappen na.'}
@@ -433,7 +432,7 @@ export function RecipeForm({ categories, initialCategorySlug, initial }: Props) 
         </div>
       </section>
 
-      <div className="flex items-center justify-end gap-3 border-t pt-6">
+      <div className="flex items-center justify-end gap-3 border-t-2 pt-6">
         <Link
           href={initial ? `/recept/${initial.slug}` : '/'}
           className={
@@ -443,7 +442,7 @@ export function RecipeForm({ categories, initialCategorySlug, initial }: Props) 
         >
           Annuleren
         </Link>
-        <Button type="submit" disabled={isPending}>
+        <Button type="submit" variant="pop" className="h-11 px-5" disabled={isPending}>
           {isPending ? 'Opslaan…' : isEdit ? 'Opslaan' : 'Recept toevoegen'}
         </Button>
       </div>

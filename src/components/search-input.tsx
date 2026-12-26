@@ -23,7 +23,7 @@ export function SearchInput({
         placeholder={placeholder}
         aria-label={label}
         maxLength={100}
-        className="h-14 rounded-none border-2 border-foreground bg-card pr-4 pl-12 text-lg md:text-lg"
+        className="h-14 pr-4 pl-12 text-lg md:text-lg"
       />
     </div>
   )
