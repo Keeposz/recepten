@@ -240,7 +240,7 @@ export function RecipeForm({ categories, initialCategorySlug, initial }: Props) 
         </p>
         <div className="grid gap-4 sm:grid-cols-4">
           <div className="grid gap-1.5">
-            <Label htmlFor="proteinG">Eiwit (g)</Label>
+            <Label htmlFor="proteinG">Protein (g)</Label>
             <Input
               id="proteinG"
               type="number"
@@ -252,7 +252,7 @@ export function RecipeForm({ categories, initialCategorySlug, initial }: Props) 
             />
           </div>
           <div className="grid gap-1.5">
-            <Label htmlFor="carbsG">Koolhydraten (g)</Label>
+            <Label htmlFor="carbsG">Carbs (g)</Label>
             <Input
               id="carbsG"
               type="number"
@@ -264,7 +264,7 @@ export function RecipeForm({ categories, initialCategorySlug, initial }: Props) 
             />
           </div>
           <div className="grid gap-1.5">
-            <Label htmlFor="fatG">Vet (g)</Label>
+            <Label htmlFor="fatG">Fat (g)</Label>
             <Input
               id="fatG"
               type="number"

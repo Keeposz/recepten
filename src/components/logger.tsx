@@ -114,9 +114,9 @@ export function Logger({ foods, entries }: { foods: Food[]; entries: FoodEntry[]
               </div>
               <div className="grid grid-cols-4 gap-2">
                 <OtherInput label="Kcal" name="kcal" min={1} required />
-                <OtherInput label="Eiwit (g)" name="proteinG" />
-                <OtherInput label="Koolh. (g)" name="carbsG" />
-                <OtherInput label="Vet (g)" name="fatG" />
+                <OtherInput label="Protein (g)" name="proteinG" />
+                <OtherInput label="Carbs (g)" name="carbsG" />
+                <OtherInput label="Fat (g)" name="fatG" />
               </div>
             </form>
           )}
@@ -146,9 +146,9 @@ const LIST = 'mt-3 grid auto-rows-fr grid-cols-1 border-2 border-foreground bg-c
 const ROW = 'min-h-19 border-b border-foreground/20 last:border-b-0'
 
 const MACROS = [
-  { key: 'proteinG', label: 'Eiwit', color: 'bg-[#3987e5]' },
-  { key: 'carbsG', label: 'Koolhydraten', color: 'bg-[#1baf7a]' },
-  { key: 'fatG', label: 'Vet', color: 'bg-[#eda100]' },
+  { key: 'proteinG', label: 'Protein', color: 'bg-[#3987e5]' },
+  { key: 'carbsG', label: 'Carbs', color: 'bg-[#1baf7a]' },
+  { key: 'fatG', label: 'Fat', color: 'bg-[#eda100]' },
 ] as const
 
 const NUMBER =
@@ -196,9 +196,9 @@ function FoodLabel({ name, detail, food }: { name: string; detail: string; food?
       {food && MACROS.some(({ key }) => food[key] > 0) && (
         <span className="mt-1 flex gap-2.5 text-xs font-medium tabular-nums">
           {MACROS.map((macro) => (
-            <span key={macro.key} className="flex items-center gap-1" title={`${macro.label} in gram`}>
+            <span key={macro.key} className="flex items-center gap-1" title={`${macro.label} in grams`}>
               <MacroBadge macro={macro} />
-              <span className="sr-only">{macro.label} in gram</span>
+              <span className="sr-only">{macro.label} in grams</span>
               {Math.round(food[macro.key] * food.amount)}
             </span>
           ))}

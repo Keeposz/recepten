@@ -138,9 +138,9 @@ export default async function RecipePage({
           <dl className="grid grid-cols-4 border-2 border-foreground">
             {[
               { label: 'kcal', value: String(kcal) },
-              { label: 'Eiwit', value: recipe.proteinG != null ? `${formatGrams(recipe.proteinG)} g` : '—' },
-              { label: 'Koolh.', value: recipe.carbsG != null ? `${formatGrams(recipe.carbsG)} g` : '—' },
-              { label: 'Vet', value: recipe.fatG != null ? `${formatGrams(recipe.fatG)} g` : '—' },
+              { label: 'Protein', value: recipe.proteinG != null ? `${formatGrams(recipe.proteinG)} g` : '—' },
+              { label: 'Carbs', value: recipe.carbsG != null ? `${formatGrams(recipe.carbsG)} g` : '—' },
+              { label: 'Fat', value: recipe.fatG != null ? `${formatGrams(recipe.fatG)} g` : '—' },
             ].map((m, idx) => (
               <div key={m.label} className={idx !== 3 ? 'border-r-2 border-foreground p-4' : 'p-4'}>
                 <dt className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
