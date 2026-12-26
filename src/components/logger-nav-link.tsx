@@ -19,7 +19,7 @@ export function LoggerNavLink() {
           : 'border-transparent hover:border-foreground hover:bg-accent/10',
       )}
     >
-      Loggen
+      Log
     </Link>
   )
 }

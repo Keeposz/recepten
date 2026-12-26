@@ -43,10 +43,10 @@ export async function SiteHeader() {
         <Link
           href="/recept/nieuw"
           className="inline-flex shrink-0 items-center gap-1.5 rounded-md border-2 border-foreground bg-accent px-3 py-1.5 font-display uppercase text-sm text-accent-foreground tracking-wide shadow-[3px_3px_0_0_var(--foreground)] transition-transform hover:-translate-x-[1px] hover:-translate-y-[1px] hover:shadow-[4px_4px_0_0_var(--foreground)] active:translate-x-[1px] active:translate-y-[1px] active:shadow-[1px_1px_0_0_var(--foreground)]"
-          aria-label="Nieuw recept"
+          aria-label="New recipe"
         >
           <Plus className="h-4 w-4" strokeWidth={3} />
-          <span className="hidden sm:inline">Nieuw</span>
+          <span className="hidden sm:inline">New</span>
         </Link>
       </div>
     </header>
