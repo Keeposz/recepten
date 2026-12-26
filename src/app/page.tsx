@@ -1,101 +1,59 @@
 import Link from 'next/link'
 
-import { MJMark } from '@/components/mj-mark'
-import { RecipeCard } from '@/components/recipe-card'
-import { listCategoriesWithCounts, listRecentRecipes } from '@/lib/queries'
+import { FoodPhoto } from '@/components/food-photo'
+import { RecipeGrid } from '@/components/recipe-card'
+import { RecipeSearch } from '@/components/recipe-search'
+import { listCategories, listRecipes } from '@/lib/queries'
 
 export const dynamic = 'force-dynamic'
 
 export default async function HomePage() {
-  const [categories, recent] = await Promise.all([
-    listCategoriesWithCounts(),
-    listRecentRecipes(6),
-  ])
+  const [categories, recipes] = await Promise.all([listCategories(), listRecipes()])
 
   return (
-    <main className="mx-auto max-w-6xl px-6 py-10">
-      <section className="relative mb-16 overflow-hidden border-2 border-foreground bg-accent text-accent-foreground">
-        <div className="relative z-10 px-6 py-14 sm:px-10 sm:py-20">
-          <div className="flex items-center gap-3">
-            <span className="inline-flex h-8 w-8 items-center justify-center border-2 border-accent-foreground bg-accent-foreground">
-              <MJMark className="h-5 w-auto text-accent" />
-            </span>
-            <p className="font-display text-xs uppercase tracking-[0.3em]">Kookboek · Editie 01</p>
-          </div>
-          <h1 className="mt-4 font-display text-6xl leading-[0.95] uppercase tracking-tight sm:text-8xl">
-            Wat eten
-            <br />
-            we vandaag?
-          </h1>
-          <p className="mt-6 max-w-lg text-sm sm:text-base">
-            Geen drive, geen screenshots, geen docx. Onze recepten — altijd klaar, altijd dichtbij.
-          </p>
-        </div>
-        <div
-          aria-hidden
-          className="absolute -right-8 -bottom-24 font-display text-[22rem] leading-none tracking-tighter text-accent-foreground/15 select-none sm:-right-4 sm:text-[30rem]"
-        >
-          MJ
-        </div>
-      </section>
-
-      <section className="mb-20">
-        <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
-          <h2 className="font-display text-3xl uppercase tracking-tight sm:text-4xl">
-            Categorieën
-          </h2>
-          <span className="inline-flex items-center gap-2 border-2 border-foreground bg-foreground px-2.5 py-1 font-display text-xs uppercase leading-none tracking-wider text-background">
-            <span className="text-accent">×</span>
-            <span className="tabular-nums">{String(categories.length).padStart(2, '0')}</span>
-            <span className="h-3 w-px bg-background/40" />
-            <span>Index</span>
-          </span>
-        </div>
-
-        <ul className="grid auto-rows-fr gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {categories.map((category, index) => (
-            <li key={category.id}>
-              <Link
-                href={`/categorie/${category.slug}`}
-                className="group relative block h-full border-2 border-foreground bg-card p-5 shadow-[4px_4px_0_0_var(--foreground)] transition-transform hover:-translate-x-[2px] hover:-translate-y-[2px] hover:shadow-[6px_6px_0_0_var(--foreground)]"
-              >
-                <span className="absolute top-3 right-3 font-display text-xs uppercase tracking-wider text-muted-foreground tabular-nums">
-                  #{String(index + 1).padStart(2, '0')}
-                </span>
-                <p className="font-display text-4xl leading-none uppercase tracking-tight sm:text-5xl">
-                  {category.name}
-                </p>
-                <p className="mt-4 font-mono text-xs uppercase tracking-wider text-muted-foreground">
-                  {category.recipeCount === 0
-                    ? 'Nog geen recepten'
-                    : category.recipeCount === 1
-                      ? '1 recept'
-                      : `${category.recipeCount} recepten`}
-                  <span className="mx-2 text-foreground/30">·</span>
-                  <span className="text-accent">Ontdekken →</span>
-                </p>
-              </Link>
-            </li>
-          ))}
-        </ul>
-      </section>
-
-      {recent.length > 0 && (
-        <section>
-          <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
-            <h2 className="font-display text-3xl uppercase tracking-tight sm:text-4xl">Recent</h2>
-            <span className="inline-flex items-center gap-2 border-2 border-foreground bg-background px-2.5 py-1 font-display text-xs uppercase leading-none tracking-wider">
-              <span className="h-2 w-2 rounded-full bg-accent" />
-              <span>Vers uit de oven</span>
-            </span>
-          </div>
-          <ul className="grid auto-rows-fr gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {recent.map((recipe) => (
-              <RecipeCard key={recipe.id} recipe={recipe} label={recipe.categoryName} />
-            ))}
+    <main className="mx-auto max-w-6xl px-6 py-6 sm:py-10">
+      <RecipeSearch recipes={recipes}>
+        <section className="mb-12">
+          <h2 className="mb-4 font-display text-2xl uppercase tracking-tight sm:text-3xl">Categorieën</h2>
+          <ul className="grid auto-rows-fr grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+            {categories.map((category) => {
+              const own = recipes.filter((recipe) => recipe.categoryId === category.id)
+              return (
+                <li key={category.id}>
+                  <Link
+                    href={`/categorie/${category.slug}`}
+                    className="flex h-full items-center border-2 border-foreground bg-card shadow-[4px_4px_0_0_var(--foreground)] transition-transform hover:-translate-x-[2px] hover:-translate-y-[2px] hover:shadow-[6px_6px_0_0_var(--foreground)]"
+                  >
+                    <span className="relative h-16 w-14 shrink-0 border-r-2 border-foreground bg-muted sm:h-20 sm:w-20">
+                      <FoodPhoto
+                        name={category.name}
+                        imagePath={own.find((recipe) => recipe.imagePath)?.imagePath}
+                        sizes="80px"
+                        className="text-3xl"
+                      />
+                    </span>
+                    <span className="min-w-0 px-2.5 sm:px-4">
+                      <span className="block font-display text-lg leading-tight uppercase tracking-tight sm:text-2xl">
+                        {category.name}
+                      </span>
+                      <span className="block text-xs text-muted-foreground tabular-nums">
+                        {own.length} {own.length === 1 ? 'recept' : 'recepten'}
+                      </span>
+                    </span>
+                  </Link>
+                </li>
+              )
+            })}
           </ul>
         </section>
-      )}
+
+        {recipes.length > 0 && (
+          <section>
+            <h2 className="mb-4 font-display text-2xl uppercase tracking-tight sm:text-3xl">Recent</h2>
+            <RecipeGrid recipes={recipes.slice(0, 8)} />
+          </section>
+        )}
+      </RecipeSearch>
     </main>
   )
 }
