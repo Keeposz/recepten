@@ -6,15 +6,16 @@ import { join } from 'node:path'
 
 import { db, schema } from '@/db'
 
+// In de volgorde van de dag. De slug blijft Nederlands: daar hangen de recepten en links aan.
 const DEFAULT_CATEGORIES = [
-  { slug: 'mealpreps', name: 'Mealpreps', sortOrder: 10 },
-  { slug: 'ontbijt', name: 'Ontbijt', sortOrder: 20 },
-  { slug: 'lunch', name: 'Lunch', sortOrder: 30 },
-  { slug: 'hoofdgerecht', name: 'Hoofdgerecht', sortOrder: 40 },
-  { slug: 'bijgerecht', name: 'Bijgerecht', sortOrder: 50 },
-  { slug: 'desserts', name: 'Desserts', sortOrder: 60 },
-  { slug: 'snacks', name: 'Snacks', sortOrder: 70 },
-  { slug: 'drankjes', name: 'Drankjes', sortOrder: 80 },
+  { slug: 'ontbijt', name: 'Breakfast', sortOrder: 10 },
+  { slug: 'lunch', name: 'Lunch', sortOrder: 20 },
+  { slug: 'hoofdgerecht', name: 'Dinner', sortOrder: 30 },
+  { slug: 'bijgerecht', name: 'Sides', sortOrder: 40 },
+  { slug: 'mealpreps', name: 'Meal prep', sortOrder: 50 },
+  { slug: 'snacks', name: 'Snacks', sortOrder: 60 },
+  { slug: 'desserts', name: 'Desserts', sortOrder: 70 },
+  { slug: 'drankjes', name: 'Drinks', sortOrder: 80 },
 ]
 
 export async function runStartupTasks() {
