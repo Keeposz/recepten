@@ -138,3 +138,16 @@ test('wat al gelogd was, gaat mee met hetzelfde dagtotaal', () => {
   assert.ok(Math.abs(totals.p - 46.7) < 1e-9 && Math.abs(totals.c - 129) < 1e-9 && Math.abs(totals.f - 10.9) < 1e-9)
   assert.equal(old.prepare('SELECT count(*) FROM log_day').pluck().get(), 3)
 })
+
+test('zelf ingevuld eten telt mee in de macro’s, ook als je het later opnieuw logt', async () => {
+  const macros = { proteinG: 65, carbsG: 70, fatG: 73 }
+  await addOther('2026-12-24', 'Tepanyaki', 1200, macros)
+  const { key } = (await listFoods()).find((food) => food.name === 'Tepanyaki')!
+  await addEntry(TODAY, key)
+  assert.deepEqual(await days('2026-12-24'), [
+    { date: '2026-12-24', ...macros, kcal: 1200 },
+    { date: TODAY, ...macros, kcal: 1200 },
+  ])
+  await assert.rejects(addOther(TODAY, 'Fout', 100, { ...macros, fatG: -1 }))
+  await assert.rejects(addOther(TODAY, 'Fout', 100, { ...macros, fatG: NaN }))
+})

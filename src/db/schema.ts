@@ -73,7 +73,7 @@ export const foodEntries = sqliteTable('food_entry', {
   proteinG: real('protein_g').notNull(),
   carbsG: real('carbs_g').notNull(),
   fatG: real('fat_g').notNull(),
-  // Enkel voor eten waarvan de macro's niet gekend zijn, die staan dan op 0.
+  // Enkel voor zelf ingevuld eten. Niet ingevulde macro's staan dan op 0.
   kcal: real('kcal'),
 })
 

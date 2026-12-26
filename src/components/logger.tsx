@@ -89,32 +89,35 @@ export function Logger({ foods, entries }: { foods: Food[]; entries: FoodEntry[]
           )}
           {words.length > 0 && (
             <form
-              className="mt-3 flex items-center gap-3 border-2 border-dashed border-foreground/40 px-3 py-3"
+              className="mt-3 space-y-3 border-2 border-dashed border-foreground/40 p-3"
               onSubmit={(e) => {
                 e.preventDefault()
-                const kcal = Number(new FormData(e.currentTarget).get('kcal'))
+                const form = new FormData(e.currentTarget)
+                // Een leeg vak telt als 0.
+                const value = (field: string) => Number(form.get(field))
                 log(search.trim(), async () => {
-                  const id = await logOther(search, kcal)
+                  const id = await logOther(search, value('kcal'), {
+                    proteinG: value('proteinG'),
+                    carbsG: value('carbsG'),
+                    fatG: value('fatG'),
+                  })
                   setSearch('')
                   return id
                 })
               }}
             >
-              <FoodLabel name={search} detail="Staat er niet bij? Vul de kcal in." />
-              <Input
-                name="kcal"
-                type="number"
-                required
-                min={1}
-                max={10_000}
-                inputMode="numeric"
-                placeholder="kcal"
-                aria-label={`Kcal van ${search}`}
-                className="w-20 border-2 border-foreground bg-card text-center tabular-nums"
-              />
-              <Button type="submit" disabled={pending}>
-                Log
-              </Button>
+              <div className="flex items-center gap-3">
+                <FoodLabel name={search} detail="Staat er niet bij? Vul de kcal in, de rest mag leeg." />
+                <Button type="submit" disabled={pending}>
+                  Log
+                </Button>
+              </div>
+              <div className="grid grid-cols-4 gap-2">
+                <OtherInput label="Kcal" name="kcal" min={1} required />
+                <OtherInput label="Eiwit (g)" name="proteinG" />
+                <OtherInput label="Koolh. (g)" name="carbsG" />
+                <OtherInput label="Vet (g)" name="fatG" />
+              </div>
             </form>
           )}
         </section>
@@ -141,6 +144,26 @@ export function Logger({ foods, entries }: { foods: Food[]; entries: FoodEntry[]
 // Met auto-rows-fr zijn alle rijen even hoog, ook als een naam over twee regels loopt.
 const LIST = 'mt-3 grid auto-rows-fr grid-cols-1 border-2 border-foreground bg-card'
 const ROW = 'min-h-19 border-b border-foreground/20 last:border-b-0'
+
+const NUMBER =
+  '[appearance:textfield] border-2 border-foreground bg-card px-1 text-center tabular-nums [&::-webkit-inner-spin-button]:appearance-none'
+
+function OtherInput({ label, ...props }: { label: string; name: string; min?: number; required?: boolean }) {
+  return (
+    <label className="text-center text-xs text-muted-foreground">
+      {label}
+      <Input
+        type="number"
+        min={0}
+        max={10_000}
+        step="any"
+        inputMode="decimal"
+        className={cn('mt-1 text-foreground', NUMBER)}
+        {...props}
+      />
+    </label>
+  )
+}
 
 function Thumbnail({
   name,
@@ -239,7 +262,7 @@ function EntryRow({ entry, imagePath }: { entry: FoodEntry; imagePath?: string |
         onFocus={(e) => e.target.select()}
         onBlur={save}
         onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
-        className="w-14 [appearance:textfield] border-2 border-foreground px-1 text-center tabular-nums [&::-webkit-inner-spin-button]:appearance-none"
+        className={cn('w-14', NUMBER)}
         aria-label={`Hoeveelheid ${entry.name} in ${entry.unit}`}
       />
       <Button

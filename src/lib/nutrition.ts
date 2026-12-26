@@ -2,7 +2,7 @@ export type Macros = {
   proteinG: number
   carbsG: number
   fatG: number
-  /** Enkel ingevuld als de macro's niet gekend zijn. */
+  /** Zelf ingevuld, gaat voor op de som van de macro's. */
   kcal?: number | null
 }
 

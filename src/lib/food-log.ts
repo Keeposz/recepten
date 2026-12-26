@@ -5,20 +5,25 @@ import { z } from 'zod'
 
 import { db, schema } from '@/db/server'
 import { BASICS, type Food } from '@/lib/foods'
+import type { Macros } from '@/lib/nutrition'
 import { listRecipesWithMacros } from '@/lib/queries'
 
 const entries = schema.foodEntries
 const amountSchema = z.number().positive().max(10_000)
 const nameSchema = z.string().trim().min(1).max(100)
 
-const otherFood = (name: string, kcal: number): Food => ({
+const NO_MACROS: Macros = { proteinG: 0, carbsG: 0, fatG: 0 }
+const gramsSchema = z.number().min(0).max(10_000)
+const macrosSchema = z.object({ proteinG: gramsSchema, carbsG: gramsSchema, fatG: gramsSchema })
+
+const otherFood = (name: string, kcal: number, { proteinG, carbsG, fatG }: Macros): Food => ({
   key: `vrij:${name.toLowerCase()}`,
   name,
   unit: 'portie',
   amount: 1,
-  proteinG: 0,
-  carbsG: 0,
-  fatG: 0,
+  proteinG,
+  carbsG,
+  fatG,
   kcal,
 })
 
@@ -31,7 +36,7 @@ async function allFoods(): Promise<Map<string, Food>> {
   const foods: Food[] = [
     ...recipes.map((recipe) => ({ ...recipe, unit: 'portie', amount: 1 })),
     ...BASICS,
-    ...others.map((entry) => otherFood(entry.name, entry.kcal!)),
+    ...others.map((entry) => otherFood(entry.name, entry.kcal!, entry)),
   ]
   return new Map(foods.map((food) => [food.key, food]))
 }
@@ -56,9 +61,9 @@ export async function addEntry(date: string, key: string): Promise<number> {
   return insertFood(date, food)
 }
 
-/** Zelf ingevuld eten, met enkel de kcal. */
-export async function addOther(date: string, name: string, kcal: number): Promise<number> {
-  return insertFood(date, otherFood(nameSchema.parse(name), amountSchema.parse(kcal)))
+/** Zelf ingevuld eten. Zonder macro's telt enkel de kcal. */
+export async function addOther(date: string, name: string, kcal: number, macros = NO_MACROS): Promise<number> {
+  return insertFood(date, otherFood(nameSchema.parse(name), amountSchema.parse(kcal), macrosSchema.parse(macros)))
 }
 
 async function insertFood(date: string, { key, ...food }: Food): Promise<number> {
