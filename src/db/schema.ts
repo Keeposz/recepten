@@ -1,8 +1,6 @@
 import { sql } from 'drizzle-orm'
 import { integer, real, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core'
 
-import type { Log } from '@/lib/logger-store'
-
 export const categories = sqliteTable('category', {
   id: integer('id').primaryKey({ autoIncrement: true }),
   slug: text('slug').notNull().unique(),
@@ -61,12 +59,26 @@ export const steps = sqliteTable('step', {
 })
 
 /**
- * Wat er per dag gegeten is. De macro's worden mee bewaard, zodat een vorige dag niet verandert
- * als een recept later wijzigt of verdwijnt.
+ * Wat er gegeten is, één rij per keer. De macro's per eenheid worden mee bewaard, zodat een vorige
+ * dag niet verandert als een recept later wijzigt of verdwijnt.
  */
+export const foodEntries = sqliteTable('food_entry', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  date: text('date').notNull(),
+  // Slug van een recept, een sleutel uit lib/foods.ts, of 'basis:eerder' voor wat uit log_day komt.
+  food: text('food').notNull(),
+  name: text('name').notNull(),
+  unit: text('unit').notNull(),
+  amount: real('amount').notNull(),
+  proteinG: real('protein_g').notNull(),
+  carbsG: real('carbs_g').notNull(),
+  fatG: real('fat_g').notNull(),
+})
+
+/** Het vorige eetdagboek. Overgezet naar food_entry en enkel bewaard omdat er nog geen back-up is. */
 export const logDays = sqliteTable('log_day', {
   date: text('date').primaryKey(),
-  log: text('log', { mode: 'json' }).$type<Log>().notNull(),
+  log: text('log').notNull(),
   proteinG: real('protein_g').notNull(),
   carbsG: real('carbs_g').notNull(),
   fatG: real('fat_g').notNull(),
@@ -80,3 +92,4 @@ export type Ingredient = typeof ingredients.$inferSelect
 export type NewIngredient = typeof ingredients.$inferInsert
 export type Step = typeof steps.$inferSelect
 export type NewStep = typeof steps.$inferInsert
+export type FoodEntry = typeof foodEntries.$inferSelect

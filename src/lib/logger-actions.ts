@@ -1,20 +1,22 @@
 'use server'
 
-import { addToLog, changeLog, readLog } from '@/lib/food-log'
-import type { LogChange, MealId } from '@/lib/logger-store'
+import { refresh } from 'next/cache'
 
-// De klok van de server beslist welke dag het is (TZ in de Dockerfile).
-const today = () => new Date().toLocaleDateString('sv')
+import { addEntry, removeEntry, setAmount } from '@/lib/food-log'
+import { today } from '@/lib/today'
 
-export async function loadToday() {
-  return readLog(today())
+export async function logFood(key: string) {
+  const id = await addEntry(today(), key)
+  refresh()
+  return id
 }
 
-export async function saveLog(date: string, change: LogChange) {
-  if (date !== today()) throw new Error('deze dag is voorbij')
-  return changeLog(date, change)
+export async function changeAmount(id: number, amount: number) {
+  await setAmount(today(), id, amount)
+  refresh()
 }
 
-export async function logRecipe(mealId: MealId, recipeId: number) {
-  await addToLog(today(), mealId, recipeId)
+export async function unlogFood(id: number) {
+  await removeEntry(today(), id)
+  refresh()
 }
