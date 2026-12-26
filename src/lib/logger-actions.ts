@@ -2,11 +2,17 @@
 
 import { refresh } from 'next/cache'
 
-import { addEntry, removeEntry, setAmount } from '@/lib/food-log'
+import { addEntry, addOther, removeEntry, setAmount } from '@/lib/food-log'
 import { today } from '@/lib/today'
 
 export async function logFood(key: string) {
   const id = await addEntry(today(), key)
+  refresh()
+  return id
+}
+
+export async function logOther(name: string, kcal: number) {
+  const id = await addOther(today(), name, kcal)
   refresh()
   return id
 }
