@@ -1,6 +1,6 @@
 import 'server-only'
 
-import { asc, count, desc, eq, isNotNull, or } from 'drizzle-orm'
+import { asc, count, desc, eq, isNotNull, or, sql } from 'drizzle-orm'
 
 import { db, schema } from '@/db/server'
 
@@ -97,34 +97,16 @@ export async function getRecipeBySlug(slug: string) {
   return { ...recipe, category, ingredients, steps }
 }
 
-/**
- * Alle recepten met minstens één ingevulde macro, voor de logger.
- * Macro's zijn per portie; kcal wordt client-side berekend uit de macro's.
- */
-export async function listRecipesForLogger() {
+/** Alle recepten met minstens één ingevulde macro, per portie. Een lege macro telt als 0. */
+export async function listRecipesWithMacros() {
+  const { slug, title, proteinG, carbsG, fatG } = schema.recipes
+  const orZero = (column: typeof proteinG | typeof carbsG | typeof fatG) => sql<number>`coalesce(${column}, 0)`
   return db
-    .select({
-      id: schema.recipes.id,
-      slug: schema.recipes.slug,
-      title: schema.recipes.title,
-      categoryName: schema.categories.name,
-      proteinG: schema.recipes.proteinG,
-      carbsG: schema.recipes.carbsG,
-      fatG: schema.recipes.fatG,
-    })
+    .select({ key: slug, name: title, proteinG: orZero(proteinG), carbsG: orZero(carbsG), fatG: orZero(fatG) })
     .from(schema.recipes)
-    .innerJoin(schema.categories, eq(schema.recipes.categoryId, schema.categories.id))
-    .where(
-      or(
-        isNotNull(schema.recipes.proteinG),
-        isNotNull(schema.recipes.carbsG),
-        isNotNull(schema.recipes.fatG),
-      ),
-    )
-    .orderBy(asc(schema.categories.sortOrder), asc(schema.recipes.title))
+    .where(or(isNotNull(proteinG), isNotNull(carbsG), isNotNull(fatG)))
+    .orderBy(asc(title))
 }
-
-export type LoggerRecipe = Awaited<ReturnType<typeof listRecipesForLogger>>[number]
 
 export async function slugExists(slug: string): Promise<boolean> {
   const [row] = await db
